@@ -1,23 +1,24 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
+import { LayoutDashboard, ClipboardList, Search, CalendarDays } from 'lucide-react';
 
 export default function Nav() {
     return (
         <nav className="bottom-nav">
             <NavLink to="/" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`} end>
-                <span className="nav-icon">📊</span>
+                <LayoutDashboard size={22} className="nav-icon" />
                 Dashboard
             </NavLink>
             <NavLink to="/log" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
-                <span className="nav-icon">📝</span>
+                <ClipboardList size={22} className="nav-icon" />
                 Log
             </NavLink>
             <NavLink to="/products" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
-                <span className="nav-icon">🔍</span>
+                <Search size={22} className="nav-icon" />
                 Products
             </NavLink>
             <NavLink to="/history" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
-                <span className="nav-icon">📅</span>
+                <CalendarDays size={22} className="nav-icon" />
                 History
             </NavLink>
         </nav>

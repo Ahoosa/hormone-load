@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { ClipboardList } from 'lucide-react';
 import AxisScoreCard from '../components/AxisScoreCard';
 import PenaltyBreakdown from '../components/PenaltyBreakdown';
 import { getAllScores } from '../utils/storage';
@@ -141,7 +142,7 @@ export default function History() {
 
             {selectedDate && !selectedScores && (
                 <div className="card" style={{ textAlign: 'center' }}>
-                    <div className="empty-state-icon">📝</div>
+                    <div className="empty-state-icon"><ClipboardList size={32} color="var(--text-muted)" /></div>
                     <p style={{ color: 'var(--text-secondary)', fontSize: 13 }}>
                         No data logged for this day.
                     </p>

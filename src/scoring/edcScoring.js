@@ -20,9 +20,9 @@ export const FREQUENCY_MULTIPLIERS = {
 };
 
 export const FREQUENCY_OPTIONS = [
-    { value: 'daily', label: 'Daily', emoji: '📅' },
-    { value: 'weekly', label: 'Weekly', emoji: '📆' },
-    { value: 'occasionally', label: 'Occasionally', emoji: '🔸' },
+    { value: 'daily', label: 'Daily' },
+    { value: 'weekly', label: 'Weekly' },
+    { value: 'occasionally', label: 'Occasionally' },
 ];
 
 /**

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { saveProfile } from '../utils/storage';
+import { Dna } from 'lucide-react';
 
 export default function Onboarding({ onComplete }) {
     const [step, setStep] = useState(0);
@@ -21,7 +22,7 @@ export default function Onboarding({ onComplete }) {
     const steps = [
         // Step 0: Welcome
         <div className="onboarding-step" key="welcome">
-            <div className="onboarding-logo">🧬</div>
+            <div className="onboarding-logo"><Dna size={48} color="#a78bfa" /></div>
             <h1 className="onboarding-title">Hormone Load</h1>
             <p className="onboarding-desc">
                 Understand how your daily habits and product choices affect your hormones.

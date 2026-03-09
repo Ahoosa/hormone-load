@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { ClipboardList } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import AxisScoreCard from '../components/AxisScoreCard';
 import PenaltyBreakdown from '../components/PenaltyBreakdown';
@@ -122,7 +123,7 @@ export default function Dashboard() {
             {/* Quick buttons */}
             {!hasData && (
                 <div className="card" style={{ textAlign: 'center', marginTop: 16 }}>
-                    <div className="empty-state-icon">📝</div>
+                    <div className="empty-state-icon"><ClipboardList size={32} color="var(--text-muted)" /></div>
                     <p style={{ color: 'var(--text-secondary)', fontSize: 14, marginBottom: 16 }}>
                         No data logged for today. Start logging to see your scores.
                     </p>

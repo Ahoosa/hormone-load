@@ -1642,3 +1642,54 @@ textarea.text-input {
 .btn-secondary:hover {
   background: var(--bg-glass-hover);
 }
+
+/* ===== Barcode Row (mobile fix) ===== */
+.barcode-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.barcode-row .barcode-input {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+.barcode-actions {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+}
+
+.barcode-actions .btn-primary {
+  flex: 1;
+}
+
+.btn-icon {
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* ===== Nav icon fix for SVGs ===== */
+.nav-icon {
+  font-size: 22px;
+  line-height: 1;
+  width: 22px;
+  height: 22px;
+}
+
+/* Desktop barcode row */
+@media (min-width: 420px) {
+  .barcode-row .barcode-input {
+    flex: 1 1 auto;
+  }
+
+  .barcode-actions {
+    width: auto;
+  }
+}

@@ -6,6 +6,7 @@ import { addProductEvent, getProductEvents, removeProductEvent, savePendingProdu
 import { getToday } from '../utils/dateUtils';
 import { fetchByBarcode, searchProducts, searchBeautyProducts } from '../services/productApi';
 import { FREQUENCY_OPTIONS } from '../scoring/edcScoring';
+import { Camera, Search, AlertTriangle, Globe, ClipboardList, User, Package, Clock } from 'lucide-react';
 
 export default function ProductScan() {
     const today = getToday();
@@ -37,11 +38,11 @@ export default function ProductScan() {
 
     const categories = [
         { value: 'all', label: 'All' },
-        { value: 'personal-care', label: '🧴 Personal Care' },
-        { value: 'household', label: '🏠 Household' },
-        { value: 'food-packaging', label: '🍱 Food Packaging' },
-        { value: 'food', label: '🥗 Food' },
-        { value: 'baby-care', label: '👶 Baby Care' },
+        { value: 'personal-care', label: 'Personal Care' },
+        { value: 'household', label: 'Household' },
+        { value: 'food-packaging', label: 'Food Packaging' },
+        { value: 'food', label: 'Food' },
+        { value: 'baby-care', label: 'Baby Care' },
     ];
 
     // Filter local products
@@ -169,15 +170,15 @@ export default function ProductScan() {
 
             {/* Usage frequency selector */}
             <div className="card frequency-selector" style={{ marginBottom: 16 }}>
-                <div className="card-title">📅 Usage Frequency</div>
+                <div className="card-title"><Clock size={14} style={{ marginRight: 6, verticalAlign: -2 }} />Usage Frequency</div>
                 <div className="chip-group">
-                    {FREQUENCY_OPTIONS.map(({ value, label, emoji }) => (
+                    {FREQUENCY_OPTIONS.map(({ value, label }) => (
                         <div
                             key={value}
                             className={`chip ${selectedFrequency === value ? 'active' : ''}`}
                             onClick={() => setSelectedFrequency(value)}
                         >
-                            {emoji} {label}
+                            {label}
                         </div>
                     ))}
                 </div>
@@ -188,8 +189,8 @@ export default function ProductScan() {
 
             {/* ===== Barcode Lookup ===== */}
             <div className="card" style={{ marginBottom: 16 }}>
-                <div className="card-title">📷 Barcode Lookup</div>
-                <div style={{ display: 'flex', gap: 8 }}>
+                <div className="card-title"><Camera size={14} style={{ marginRight: 6, verticalAlign: -2 }} />Barcode Lookup</div>
+                <div className="barcode-row">
                     <input
                         className="barcode-input"
                         type="text"
@@ -199,22 +200,23 @@ export default function ProductScan() {
                         onChange={(e) => setBarcode(e.target.value)}
                         onKeyDown={(e) => e.key === 'Enter' && handleBarcodeLookup()}
                     />
-                    <button
-                        className="btn btn-secondary"
-                        onClick={() => setShowScanner(true)}
-                        style={{ minWidth: 44, padding: '0 12px', fontSize: 20 }}
-                        title="Scan with camera"
-                    >
-                        📸
-                    </button>
-                    <button
-                        className="btn btn-primary"
-                        onClick={handleBarcodeLookup}
-                        disabled={barcodeLoading || !barcode.trim()}
-                        style={{ minWidth: 80, opacity: barcodeLoading || !barcode.trim() ? 0.5 : 1 }}
-                    >
-                        {barcodeLoading ? '...' : 'Look Up'}
-                    </button>
+                    <div className="barcode-actions">
+                        <button
+                            className="btn btn-secondary btn-icon"
+                            onClick={() => setShowScanner(true)}
+                            title="Scan with camera"
+                        >
+                            <Camera size={18} />
+                        </button>
+                        <button
+                            className="btn btn-primary"
+                            onClick={handleBarcodeLookup}
+                            disabled={barcodeLoading || !barcode.trim()}
+                            style={{ opacity: barcodeLoading || !barcode.trim() ? 0.5 : 1 }}
+                        >
+                            {barcodeLoading ? '...' : 'Look Up'}
+                        </button>
+                    </div>
                 </div>
 
                 {/* Barcode result */}
@@ -232,7 +234,7 @@ export default function ProductScan() {
 
                 {barcodeResult && barcodeResult.error && (
                     <div className="error-message fade-in" style={{ marginTop: 12 }}>
-                        ⚠️ {barcodeResult.error}
+                        <AlertTriangle size={14} style={{ marginRight: 4, verticalAlign: -2 }} />{barcodeResult.error}
                     </div>
                 )}
 
@@ -240,7 +242,7 @@ export default function ProductScan() {
                 {showSubmitForm && (
                     <div className="fade-in" style={{ marginTop: 12 }}>
                         <div className="not-found-card">
-                            <div style={{ fontSize: 32, marginBottom: 8 }}>🔍</div>
+                            <div style={{ marginBottom: 8 }}><Search size={32} color="var(--text-muted)" /></div>
                             <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 4 }}>
                                 Product not found in databases
                             </div>
@@ -274,10 +276,10 @@ export default function ProductScan() {
                                     <label className="input-label">Category</label>
                                     <div className="chip-group" style={{ marginTop: 4 }}>
                                         {[
-                                            { v: 'personal-care', l: '🧴 Personal Care' },
-                                            { v: 'food', l: '🥗 Food' },
-                                            { v: 'household', l: '🏠 Household' },
-                                            { v: 'baby-care', l: '👶 Baby' },
+                                            { v: 'personal-care', l: 'Personal Care' },
+                                            { v: 'food', l: 'Food' },
+                                            { v: 'household', l: 'Household' },
+                                            { v: 'baby-care', l: 'Baby' },
                                         ].map(({ v, l }) => (
                                             <div
                                                 key={v}
@@ -315,7 +317,7 @@ export default function ProductScan() {
 
             {/* ===== Text Search ===== */}
             <div className="search-container">
-                <span className="search-icon">🔍</span>
+                <span className="search-icon"><Search size={16} /></span>
                 <input
                     className="search-input"
                     type="text"
@@ -348,14 +350,14 @@ export default function ProductScan() {
 
             {apiError && (
                 <div className="error-message" style={{ marginBottom: 12 }}>
-                    ⚠️ {apiError}
+                    <AlertTriangle size={14} style={{ marginRight: 4, verticalAlign: -2 }} />{apiError}
                 </div>
             )}
 
             {apiResults.length > 0 && (
                 <div style={{ marginBottom: 20 }}>
                     <div className="card-title">
-                        🌐 Database Results ({apiResults.length})
+                        <Globe size={14} style={{ marginRight: 6, verticalAlign: -2 }} />Database Results ({apiResults.length})
                     </div>
                     {apiResults.map((product, i) => (
                         <div key={product.id || i} style={{ position: 'relative' }}>
@@ -382,7 +384,7 @@ export default function ProductScan() {
             {/* Today's products */}
             {todayProducts.length > 0 && (
                 <div style={{ marginBottom: 20 }}>
-                    <div className="card-title">📋 Today's Products ({todayProducts.length})</div>
+                    <div className="card-title"><ClipboardList size={14} style={{ marginRight: 6, verticalAlign: -2 }} />Today's Products ({todayProducts.length})</div>
                     {todayProducts.map((event, i) => (
                         <ProductCard
                             key={i}
@@ -398,7 +400,7 @@ export default function ProductScan() {
             {/* User-submitted products */}
             {pendingProducts.length > 0 && (
                 <div style={{ marginBottom: 20 }}>
-                    <div className="card-title">👤 Your Submitted Products ({pendingProducts.length})</div>
+                    <div className="card-title"><User size={14} style={{ marginRight: 6, verticalAlign: -2 }} />Your Submitted Products ({pendingProducts.length})</div>
                     {pendingProducts.map((product) => (
                         <ProductCard
                             key={product.id}
@@ -415,11 +417,11 @@ export default function ProductScan() {
 
             {/* Local products */}
             <div className="card-title">
-                📦 Built-in Products ({filtered.length})
+                <Package size={14} style={{ marginRight: 6, verticalAlign: -2 }} />Built-in Products ({filtered.length})
             </div>
             {filtered.length === 0 ? (
                 <div className="empty-state">
-                    <div className="empty-state-icon">🔍</div>
+                    <div className="empty-state-icon"><Search size={32} color="var(--text-muted)" /></div>
                     <div className="empty-state-text">No products found matching your search.</div>
                 </div>
             ) : (

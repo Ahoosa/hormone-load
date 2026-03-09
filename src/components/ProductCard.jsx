@@ -13,11 +13,11 @@ export default function ProductCard({ product, onAdd, onRemove, showDetails, exp
 
     const scoreBadgeClass = score >= 80 ? 'good' : score >= 50 ? 'ok' : 'bad';
     const categoryLabels = {
-        'personal-care': '🧴 Personal Care',
-        'household': '🏠 Household',
-        'food-packaging': '🍱 Food Packaging',
-        'food': '🥗 Food',
-        'baby-care': '👶 Baby Care',
+        'personal-care': 'Personal Care',
+        'household': 'Household',
+        'food-packaging': 'Food Packaging',
+        'food': 'Food',
+        'baby-care': 'Baby Care',
     };
 
     const ingredientText = product.ingredients || product.ingredients_text || '';
@@ -38,7 +38,7 @@ export default function ProductCard({ product, onAdd, onRemove, showDetails, exp
                 {categoryLabels[product.category] || product.category || 'Unknown'}
                 {product.isLeaveOn && ' · Leave-on'}
                 {frequency !== 'daily' && freqOption && (
-                    <span className="frequency-label">{freqOption.emoji} {freqOption.label}</span>
+                    <span className="frequency-label">{freqOption.label}</span>
                 )}
             </div>
 

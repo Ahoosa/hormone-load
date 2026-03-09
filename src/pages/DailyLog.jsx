@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Moon, Dumbbell, Wine, Coffee, Beef, Salad, AlertTriangle } from 'lucide-react';
 import { getDailyLog, saveDailyLog, getProfile, getProductEvents, saveScores } from '../utils/storage';
 import { getToday } from '../utils/dateUtils';
 import { computeBehaviorScores } from '../scoring/behaviorScoring';
@@ -104,7 +105,7 @@ export default function DailyLog() {
             {/* Sleep */}
             <div className="quick-input">
                 <div className="quick-input-left">
-                    <div className="quick-input-icon">🌙</div>
+                    <div className="quick-input-icon"><Moon size={24} /></div>
                     <div>
                         <div className="quick-input-label">Sleep</div>
                         <div className="quick-input-sub">Hours last night</div>
@@ -137,7 +138,7 @@ export default function DailyLog() {
             {/* Exercise */}
             <div className="quick-input">
                 <div className="quick-input-left">
-                    <div className="quick-input-icon">🏃</div>
+                    <div className="quick-input-icon"><Dumbbell size={24} /></div>
                     <div>
                         <div className="quick-input-label">Exercise</div>
                         <div className="quick-input-sub">{log.exerciseType === 'none' ? 'None today' : `${log.exerciseMinutes} min ${log.exerciseType}`}</div>
@@ -178,7 +179,7 @@ export default function DailyLog() {
             {/* Alcohol */}
             <div className="quick-input">
                 <div className="quick-input-left">
-                    <div className="quick-input-icon">🍷</div>
+                    <div className="quick-input-icon"><Wine size={24} /></div>
                     <div>
                         <div className="quick-input-label">Alcohol</div>
                         <div className="quick-input-sub">Drinks today</div>
@@ -200,7 +201,7 @@ export default function DailyLog() {
             {/* Caffeine */}
             <div className="quick-input">
                 <div className="quick-input-left">
-                    <div className="quick-input-icon">☕</div>
+                    <div className="quick-input-icon"><Coffee size={24} /></div>
                     <div>
                         <div className="quick-input-label">Caffeine</div>
                         <div className="quick-input-sub">Latest intake</div>
@@ -229,7 +230,7 @@ export default function DailyLog() {
             {/* UPF */}
             <div className="quick-input">
                 <div className="quick-input-left">
-                    <div className="quick-input-icon">🍔</div>
+                    <div className="quick-input-icon"><Beef size={24} /></div>
                     <div>
                         <div className="quick-input-label">Ultra-Processed</div>
                         <div className="quick-input-sub">Servings today</div>
@@ -251,7 +252,7 @@ export default function DailyLog() {
             {/* Fiber */}
             <div className="quick-input">
                 <div className="quick-input-left">
-                    <div className="quick-input-icon">🥦</div>
+                    <div className="quick-input-icon"><Salad size={24} /></div>
                     <div>
                         <div className="quick-input-label">Fiber</div>
                         <div className="quick-input-sub">Servings today</div>
@@ -277,7 +278,7 @@ export default function DailyLog() {
             </div>
 
             <div className="disclaimer">
-                ⚠️ This app scores risk signals & exposure likelihood — it does not measure your actual hormone levels.
+                <AlertTriangle size={14} style={{ marginRight: 4, verticalAlign: -2 }} /> This app scores risk signals & exposure likelihood — it does not measure your actual hormone levels.
                 Evidence quality varies by factor. See breakdowns for confidence levels.
             </div>
         </div>
