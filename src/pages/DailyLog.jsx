@@ -14,7 +14,7 @@ function getScoreClass(v) {
 export default function DailyLog() {
     const navigate = useNavigate();
     const today = getToday();
-    const profile = getProfile() || {};
+    const profile = useMemo(() => getProfile() || {}, []);
 
     const [log, setLog] = useState({
         sleepHours: 7,
