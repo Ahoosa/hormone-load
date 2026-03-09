@@ -1,24 +1,34 @@
-import logo from './logo.svg';
+import React, { useState } from 'react';
+import { HashRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import Nav from './components/Nav';
+import Onboarding from './pages/Onboarding';
+import Dashboard from './pages/Dashboard';
+import DailyLog from './pages/DailyLog';
+import ProductScan from './pages/ProductScan';
+import History from './pages/History';
+import { getProfile } from './utils/storage';
 import './App.css';
 
 function App() {
+  const [hasProfile, setHasProfile] = useState(!!getProfile());
+
+  if (!hasProfile) {
+    return <Onboarding onComplete={() => setHasProfile(true)} />;
+  }
+
   return (
-    <div className="App">
-      <header className="App-header">
-        <img src={logo} className="App-logo" alt="logo" />
-        <p>
-          Edit <code>src/App.js</code> and save to reload.
-        </p>
-        <a
-          className="App-link"
-          href="https://reactjs.org"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Learn React
-        </a>
-      </header>
-    </div>
+    <Router>
+      <div className="app-container">
+        <Routes>
+          <Route path="/" element={<Dashboard />} />
+          <Route path="/log" element={<DailyLog />} />
+          <Route path="/products" element={<ProductScan />} />
+          <Route path="/history" element={<History />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+        <Nav />
+      </div>
+    </Router>
   );
 }
 
