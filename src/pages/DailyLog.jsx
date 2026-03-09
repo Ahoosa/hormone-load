@@ -47,7 +47,7 @@ export default function DailyLog() {
             }
         }
         return scores;
-    }, [log, today]);
+    }, [log, today, profile]);
 
     const handleSave = () => {
         saveDailyLog(today, log);

@@ -12,7 +12,7 @@
 import { consumeToken } from './rateLimit';
 import { getCached, setCache } from './productCache';
 
-const USER_AGENT = 'HormoneLoad/1.0 (hormone-load-app@users.local)';
+const _USER_AGENT = 'HormoneLoad/1.0 (hormone-load-app@users.local)'; // eslint-disable-line no-unused-vars
 
 const OFF_BASE = 'https://world.openfoodfacts.org';
 const OBF_BASE = 'https://world.openbeautyfacts.org';
