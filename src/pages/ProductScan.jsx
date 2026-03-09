@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useCallback, useRef } from 'react';
 import ProductCard from '../components/ProductCard';
+import BarcodeScanner from '../components/BarcodeScanner';
 import productDatabase from '../data/productDatabase';
 import { addProductEvent, getProductEvents, removeProductEvent, savePendingProduct, getPendingProducts } from '../utils/storage';
 import { getToday } from '../utils/dateUtils';
@@ -16,8 +17,9 @@ export default function ProductScan() {
     // Barcode lookup state
     const [barcode, setBarcode] = useState('');
     const [barcodeLoading, setBarcodeLoading] = useState(false);
-    const [barcodeResult, setBarcodeResult] = useState(null); // { product, source, fromCache, error }
+    const [barcodeResult, setBarcodeResult] = useState(null);
     const [showSubmitForm, setShowSubmitForm] = useState(false);
+    const [showScanner, setShowScanner] = useState(false);
 
     // API search state
     const [apiResults, setApiResults] = useState([]);
@@ -136,6 +138,30 @@ export default function ProductScan() {
 
     return (
         <div className="page">
+            {/* Camera scanner overlay */}
+            {showScanner && (
+                <BarcodeScanner
+                    onScan={(code) => {
+                        setShowScanner(false);
+                        setBarcode(code);
+                        // Auto-trigger lookup
+                        setBarcodeLoading(true);
+                        setBarcodeResult(null);
+                        setShowSubmitForm(false);
+                        fetchByBarcode(code).then((result) => {
+                            setBarcodeLoading(false);
+                            if (result.product) {
+                                setBarcodeResult(result);
+                            } else if (!result.error) {
+                                setShowSubmitForm(true);
+                            } else {
+                                setBarcodeResult(result);
+                            }
+                        });
+                    }}
+                    onClose={() => setShowScanner(false)}
+                />
+            )}
             <div className="page-header">
                 <h1 className="page-title">Products</h1>
                 <p className="page-subtitle">Scan barcodes or search to check hormone impact</p>
@@ -174,12 +200,20 @@ export default function ProductScan() {
                         onKeyDown={(e) => e.key === 'Enter' && handleBarcodeLookup()}
                     />
                     <button
+                        className="btn btn-secondary"
+                        onClick={() => setShowScanner(true)}
+                        style={{ minWidth: 44, padding: '0 12px', fontSize: 20 }}
+                        title="Scan with camera"
+                    >
+                        📸
+                    </button>
+                    <button
                         className="btn btn-primary"
                         onClick={handleBarcodeLookup}
                         disabled={barcodeLoading || !barcode.trim()}
                         style={{ minWidth: 80, opacity: barcodeLoading || !barcode.trim() ? 0.5 : 1 }}
                     >
-                        {barcodeLoading ? '...' : 'Scan'}
+                        {barcodeLoading ? '...' : 'Look Up'}
                     </button>
                 </div>
 
