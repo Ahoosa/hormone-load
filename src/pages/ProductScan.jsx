@@ -6,12 +6,11 @@ import { addProductEvent, getProductEvents, removeProductEvent, savePendingProdu
 import { getToday } from '../utils/dateUtils';
 import { fetchByBarcode, searchProducts, searchBeautyProducts } from '../services/productApi';
 import { FREQUENCY_OPTIONS } from '../scoring/edcScoring';
-import { Camera, Search, AlertTriangle, Globe, ClipboardList, User, Package, Clock } from 'lucide-react';
+import { Camera, Search, AlertTriangle, X, ChevronDown, ChevronUp } from 'lucide-react';
 
 export default function ProductScan() {
     const today = getToday();
     const [search, setSearch] = useState('');
-    const [category, setCategory] = useState('all');
     const [expandedProduct, setExpandedProduct] = useState(null);
     const [todayProducts, setTodayProducts] = useState(getProductEvents(today));
 
@@ -30,61 +29,50 @@ export default function ProductScan() {
 
     // Frequency selection
     const [selectedFrequency, setSelectedFrequency] = useState('daily');
+    const [showFreqPicker, setShowFreqPicker] = useState(false);
 
-    // User submission form state
-    const [submitForm, setSubmitForm] = useState({
-        name: '', brand: '', ingredients: '', category: 'personal-care',
-    });
+    // Submit form
+    const [submitForm, setSubmitForm] = useState({ name: '', brand: '', ingredients: '', category: 'personal-care' });
 
-    const categories = [
-        { value: 'all', label: 'All' },
-        { value: 'personal-care', label: 'Personal Care' },
-        { value: 'household', label: 'Household' },
-        { value: 'food-packaging', label: 'Food Packaging' },
-        { value: 'food', label: 'Food' },
-        { value: 'baby-care', label: 'Baby Care' },
-    ];
-
-    // Filter local products
+    // Show local products only when searching
+    const [showLocalProducts, setShowLocalProducts] = useState(false);
     const filtered = useMemo(() => {
+        if (!search.trim()) return [];
         return productDatabase.filter(p => {
-            const matchesSearch = search === '' ||
-                p.name.toLowerCase().includes(search.toLowerCase()) ||
+            return p.name.toLowerCase().includes(search.toLowerCase()) ||
                 p.brand.toLowerCase().includes(search.toLowerCase()) ||
                 p.ingredients.toLowerCase().includes(search.toLowerCase());
-            const matchesCategory = category === 'all' || p.category === category;
-            return matchesSearch && matchesCategory;
-        });
-    }, [search, category]);
+        }).slice(0, 20);
+    }, [search]);
 
-    // Pending user-submitted products
     const pendingProducts = useMemo(() => getPendingProducts(), [todayProducts]); // eslint-disable-line
 
-    // ========== Barcode Lookup ==========
-    const handleBarcodeLookup = useCallback(async () => {
-        if (!barcode.trim()) return;
+    const handleBarcodeLookup = useCallback(async (code) => {
+        const target = (code || barcode).trim();
+        if (!target) return;
         setBarcodeLoading(true);
         setBarcodeResult(null);
         setShowSubmitForm(false);
+        setSearch('');
+        setApiResults([]);
 
-        const result = await fetchByBarcode(barcode);
+        const result = await fetchByBarcode(target);
         setBarcodeResult(result);
         setBarcodeLoading(false);
 
         if (!result.product && !result.error) {
             setShowSubmitForm(true);
-            setSubmitForm(f => ({ ...f, name: '', brand: '', ingredients: '' }));
         }
     }, [barcode]);
 
-    // ========== API Text Search (debounced, 500ms) ==========
     const handleSearchChange = useCallback((value) => {
         setSearch(value);
         setApiError(null);
+        setBarcodeResult(null);
+        setShowSubmitForm(false);
 
         if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
 
-        // Only do API search if user typed 3+ chars
         if (value.trim().length >= 3) {
             searchTimerRef.current = setTimeout(async () => {
                 setApiLoading(true);
@@ -93,10 +81,8 @@ export default function ProductScan() {
                     searchBeautyProducts(value, 5),
                 ]);
                 setApiLoading(false);
-
                 const combined = [...(foodRes.products || []), ...(beautyRes.products || [])];
                 setApiResults(combined);
-
                 if (foodRes.error) setApiError(foodRes.error);
                 else if (beautyRes.error) setApiError(beautyRes.error);
             }, 500);
@@ -105,9 +91,7 @@ export default function ProductScan() {
         }
     }, []);
 
-    // ========== Add / Remove Products ==========
     const handleAdd = (product) => {
-        // Adapt API product shape to the format edcScoring expects
         const adapted = {
             ...product,
             ingredients: product.ingredients || product.ingredients_text || '',
@@ -115,6 +99,10 @@ export default function ProductScan() {
         };
         addProductEvent(today, { product: adapted, frequency: selectedFrequency, addedAt: new Date().toISOString() });
         setTodayProducts(getProductEvents(today));
+        setBarcodeResult(null);
+        setSearch('');
+        setApiResults([]);
+        setBarcode('');
     };
 
     const handleRemove = (index) => {
@@ -122,7 +110,6 @@ export default function ProductScan() {
         setTodayProducts(getProductEvents(today));
     };
 
-    // ========== User Submission ==========
     const handleSubmit = () => {
         if (!submitForm.name.trim()) return;
         const product = savePendingProduct({
@@ -137,310 +124,241 @@ export default function ProductScan() {
         setShowSubmitForm(false);
     };
 
+    const handleScan = (code) => {
+        setShowScanner(false);
+        setBarcode(code);
+        handleBarcodeLookup(code);
+    };
+
+    const clearAll = () => {
+        setBarcodeResult(null);
+        setShowSubmitForm(false);
+        setSearch('');
+        setApiResults([]);
+        setBarcode('');
+    };
+
+    const isShowingResults = barcodeResult || showSubmitForm || apiResults.length > 0 || filtered.length > 0 || barcodeLoading || apiLoading;
+
     return (
-        <div className="page">
+        <div className="scan-page">
             {/* Camera scanner overlay */}
             {showScanner && (
-                <BarcodeScanner
-                    onScan={(code) => {
-                        setShowScanner(false);
-                        setBarcode(code);
-                        // Auto-trigger lookup
-                        setBarcodeLoading(true);
-                        setBarcodeResult(null);
-                        setShowSubmitForm(false);
-                        fetchByBarcode(code).then((result) => {
-                            setBarcodeLoading(false);
-                            if (result.product) {
-                                setBarcodeResult(result);
-                            } else if (!result.error) {
-                                setShowSubmitForm(true);
-                            } else {
-                                setBarcodeResult(result);
-                            }
-                        });
-                    }}
-                    onClose={() => setShowScanner(false)}
-                />
+                <BarcodeScanner onScan={handleScan} onClose={() => setShowScanner(false)} />
             )}
-            <div className="page-header">
-                <h1 className="page-title">Products</h1>
-                <p className="page-subtitle">Scan barcodes or search to check hormone impact</p>
+
+            {/* ===== Hero section ===== */}
+            {!isShowingResults && (
+                <div className="scan-hero">
+                    <h1 className="scan-title">Scan a Product</h1>
+                    <p className="scan-subtitle">Check how it affects your hormones</p>
+
+                    <button className="scan-camera-btn" onClick={() => setShowScanner(true)}>
+                        <Camera size={32} />
+                        <span>Scan Barcode</span>
+                    </button>
+                </div>
+            )}
+
+            {/* ===== Search / Barcode row ===== */}
+            <div className="scan-search-bar">
+                <div className="scan-search-inner">
+                    <Search size={16} className="scan-search-icon" />
+                    <input
+                        className="scan-search-input"
+                        type="text"
+                        inputMode="search"
+                        placeholder="Search product or enter barcode..."
+                        value={search || barcode}
+                        onChange={(e) => {
+                            const v = e.target.value;
+                            // If purely numeric and looks like barcode
+                            if (/^\d+$/.test(v.trim()) && v.trim().length > 6) {
+                                setBarcode(v);
+                                setSearch('');
+                            } else {
+                                setSearch(v);
+                                setBarcode('');
+                            }
+                            handleSearchChange(v);
+                        }}
+                        onKeyDown={(e) => {
+                            if (e.key === 'Enter' && barcode.trim()) handleBarcodeLookup();
+                        }}
+                    />
+                    {(search || barcode) && (
+                        <button className="scan-clear-btn" onClick={clearAll}>
+                            <X size={14} />
+                        </button>
+                    )}
+                    <button className="scan-camera-pill" onClick={() => setShowScanner(true)} title="Scan barcode">
+                        <Camera size={16} />
+                    </button>
+                </div>
             </div>
 
-            {/* Usage frequency selector */}
-            <div className="card frequency-selector" style={{ marginBottom: 16 }}>
-                <div className="card-title"><Clock size={14} style={{ marginRight: 6, verticalAlign: -2 }} />Usage Frequency</div>
-                <div className="chip-group">
+            {/* ===== Frequency pill ===== */}
+            <div className="scan-freq-row">
+                <span className="scan-freq-label">Frequency:</span>
+                <button className="scan-freq-pill" onClick={() => setShowFreqPicker(f => !f)}>
+                    {FREQUENCY_OPTIONS.find(f => f.value === selectedFrequency)?.label}
+                    {showFreqPicker ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+                </button>
+            </div>
+            {showFreqPicker && (
+                <div className="scan-freq-options">
                     {FREQUENCY_OPTIONS.map(({ value, label }) => (
-                        <div
+                        <button
                             key={value}
-                            className={`chip ${selectedFrequency === value ? 'active' : ''}`}
-                            onClick={() => setSelectedFrequency(value)}
+                            className={`scan-freq-option ${selectedFrequency === value ? 'active' : ''}`}
+                            onClick={() => { setSelectedFrequency(value); setShowFreqPicker(false); }}
                         >
                             {label}
-                        </div>
+                        </button>
                     ))}
                 </div>
-                <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 8 }}>
-                    How often do you use the product you're about to add? This adjusts the impact score.
-                </div>
-            </div>
+            )}
 
-            {/* ===== Barcode Lookup ===== */}
-            <div className="card" style={{ marginBottom: 16 }}>
-                <div className="card-title"><Camera size={14} style={{ marginRight: 6, verticalAlign: -2 }} />Barcode Lookup</div>
-                <div className="barcode-row">
-                    <input
-                        className="barcode-input"
-                        type="text"
-                        inputMode="numeric"
-                        placeholder="Enter barcode number..."
-                        value={barcode}
-                        onChange={(e) => setBarcode(e.target.value)}
-                        onKeyDown={(e) => e.key === 'Enter' && handleBarcodeLookup()}
-                    />
-                    <div className="barcode-actions">
-                        <button
-                            className="btn btn-secondary btn-icon"
-                            onClick={() => setShowScanner(true)}
-                            title="Scan with camera"
-                        >
-                            <Camera size={18} />
-                        </button>
-                        <button
-                            className="btn btn-primary"
-                            onClick={handleBarcodeLookup}
-                            disabled={barcodeLoading || !barcode.trim()}
-                            style={{ opacity: barcodeLoading || !barcode.trim() ? 0.5 : 1 }}
-                        >
-                            {barcodeLoading ? '...' : 'Look Up'}
-                        </button>
+            {/* ===== Results area ===== */}
+            <div className="scan-results">
+
+                {/* Loading */}
+                {(barcodeLoading || apiLoading) && (
+                    <div className="scan-loading">
+                        <div className="spinner" />
+                        <span>Looking up product…</span>
                     </div>
-                </div>
+                )}
+
+                {/* Error */}
+                {apiError && (
+                    <div className="error-message">
+                        <AlertTriangle size={14} style={{ marginRight: 4, verticalAlign: -2 }} />
+                        {apiError}
+                    </div>
+                )}
+
+                {/* Barcode error */}
+                {barcodeResult?.error && (
+                    <div className="error-message">
+                        <AlertTriangle size={14} style={{ marginRight: 4, verticalAlign: -2 }} />
+                        {barcodeResult.error}
+                    </div>
+                )}
 
                 {/* Barcode result */}
-                {barcodeResult && barcodeResult.product && (
-                    <div className="fade-in" style={{ marginTop: 12 }}>
+                {barcodeResult?.product && (
+                    <div className="fade-in">
+                        <p className="scan-section-label">Found product</p>
                         <ProductCard
                             product={barcodeResult.product}
                             onAdd={handleAdd}
                             expanded={true}
                             showDetails={() => { }}
+                            frequency={selectedFrequency}
                         />
-
                     </div>
                 )}
 
-                {barcodeResult && barcodeResult.error && (
-                    <div className="error-message fade-in" style={{ marginTop: 12 }}>
-                        <AlertTriangle size={14} style={{ marginRight: 4, verticalAlign: -2 }} />{barcodeResult.error}
-                    </div>
-                )}
-
-                {/* Not found → submission form */}
+                {/* Submit form */}
                 {showSubmitForm && (
-                    <div className="fade-in" style={{ marginTop: 12 }}>
+                    <div className="fade-in">
                         <div className="not-found-card">
-                            <div style={{ marginBottom: 8 }}><Search size={32} color="var(--text-muted)" /></div>
-                            <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 4 }}>
-                                Product not found in databases
-                            </div>
-                            <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 16 }}>
-                                Barcode <strong>{barcode}</strong> isn't in our database yet.
-                                You can add it manually below.
-                            </div>
-
+                            <div className="not-found-icon"><Search size={28} /></div>
+                            <div className="not-found-title">Not in our database</div>
+                            <div className="not-found-sub">Barcode <strong>{barcode}</strong> — add it manually below.</div>
                             <div className="submit-form">
-                                <div className="input-group">
-                                    <label className="input-label">Product name *</label>
-                                    <input
-                                        className="text-input"
-                                        type="text"
-                                        placeholder="e.g. Daily Moisturizer SPF 30"
-                                        value={submitForm.name}
-                                        onChange={(e) => setSubmitForm(f => ({ ...f, name: e.target.value }))}
-                                    />
-                                </div>
-                                <div className="input-group">
-                                    <label className="input-label">Brand</label>
-                                    <input
-                                        className="text-input"
-                                        type="text"
-                                        placeholder="e.g. SunGlow"
-                                        value={submitForm.brand}
-                                        onChange={(e) => setSubmitForm(f => ({ ...f, brand: e.target.value }))}
-                                    />
-                                </div>
-                                <div className="input-group">
-                                    <label className="input-label">Category</label>
-                                    <div className="chip-group" style={{ marginTop: 4 }}>
-                                        {[
-                                            { v: 'personal-care', l: 'Personal Care' },
-                                            { v: 'food', l: 'Food' },
-                                            { v: 'household', l: 'Household' },
-                                            { v: 'baby-care', l: 'Baby' },
-                                        ].map(({ v, l }) => (
-                                            <div
-                                                key={v}
-                                                className={`chip ${submitForm.category === v ? 'active' : ''}`}
-                                                onClick={() => setSubmitForm(f => ({ ...f, category: v }))}
-                                            >
-                                                {l}
-                                            </div>
-                                        ))}
-                                    </div>
-                                </div>
-                                <div className="input-group">
-                                    <label className="input-label">Ingredients text</label>
-                                    <textarea
-                                        className="text-input"
-                                        rows={3}
-                                        placeholder="Paste or type ingredients list..."
-                                        value={submitForm.ingredients}
-                                        onChange={(e) => setSubmitForm(f => ({ ...f, ingredients: e.target.value }))}
-                                    />
-                                </div>
-                                <button
-                                    className="btn btn-primary btn-block"
-                                    onClick={handleSubmit}
-                                    disabled={!submitForm.name.trim()}
-                                    style={{ opacity: submitForm.name.trim() ? 1 : 0.4, marginTop: 8 }}
-                                >
+                                <input className="text-input" type="text" placeholder="Product name *"
+                                    value={submitForm.name} onChange={e => setSubmitForm(f => ({ ...f, name: e.target.value }))} />
+                                <input className="text-input" type="text" placeholder="Brand"
+                                    value={submitForm.brand} onChange={e => setSubmitForm(f => ({ ...f, brand: e.target.value }))} style={{ marginTop: 8 }} />
+                                <select className="text-input" value={submitForm.category}
+                                    onChange={e => setSubmitForm(f => ({ ...f, category: e.target.value }))} style={{ marginTop: 8 }}>
+                                    <option value="personal-care">Personal Care</option>
+                                    <option value="food">Food</option>
+                                    <option value="household">Household</option>
+                                    <option value="baby-care">Baby Care</option>
+                                    <option value="food-packaging">Food Packaging</option>
+                                </select>
+                                <textarea className="text-input" rows={3} placeholder="Ingredients list (optional)"
+                                    value={submitForm.ingredients} onChange={e => setSubmitForm(f => ({ ...f, ingredients: e.target.value }))} style={{ marginTop: 8 }} />
+                                <button className="btn btn-primary btn-block" onClick={handleSubmit}
+                                    disabled={!submitForm.name.trim()} style={{ marginTop: 12, opacity: submitForm.name.trim() ? 1 : 0.4 }}>
                                     Save Product
                                 </button>
                             </div>
                         </div>
                     </div>
                 )}
-            </div>
 
-            {/* ===== Text Search ===== */}
-            <div className="search-container">
-                <span className="search-icon"><Search size={16} /></span>
-                <input
-                    className="search-input"
-                    type="text"
-                    placeholder="Search by name, brand, or ingredient..."
-                    value={search}
-                    onChange={(e) => handleSearchChange(e.target.value)}
-                />
-            </div>
-
-            {/* Category filter */}
-            <div className="filter-bar">
-                {categories.map(c => (
-                    <div
-                        key={c.value}
-                        className={`chip ${category === c.value ? 'active' : ''}`}
-                        onClick={() => setCategory(c.value)}
-                    >
-                        {c.label}
-                    </div>
-                ))}
-            </div>
-
-            {/* API search results */}
-            {apiLoading && (
-                <div className="loading-indicator">
-                    <div className="spinner" />
-                    <span>Searching databases...</span>
-                </div>
-            )}
-
-            {apiError && (
-                <div className="error-message" style={{ marginBottom: 12 }}>
-                    <AlertTriangle size={14} style={{ marginRight: 4, verticalAlign: -2 }} />{apiError}
-                </div>
-            )}
-
-            {apiResults.length > 0 && (
-                <div style={{ marginBottom: 20 }}>
-                    <div className="card-title">
-                        <Globe size={14} style={{ marginRight: 6, verticalAlign: -2 }} />Database Results ({apiResults.length})
-                    </div>
-                    {apiResults.map((product, i) => (
-                        <div key={product.id || i} style={{ position: 'relative' }}>
+                {/* API search results */}
+                {apiResults.length > 0 && (
+                    <div className="fade-in">
+                        <p className="scan-section-label">Search results</p>
+                        {apiResults.map((product, i) => (
                             <ProductCard
+                                key={product.id || i}
+                                product={product}
+                                onAdd={handleAdd}
+                                expanded={expandedProduct === (product.id || i)}
+                                showDetails={() => setExpandedProduct(expandedProduct === (product.id || i) ? null : (product.id || i))}
+                                frequency={selectedFrequency}
+                            />
+                        ))}
+                    </div>
+                )}
+
+                {/* Local search results */}
+                {filtered.length > 0 && apiResults.length === 0 && (
+                    <div className="fade-in">
+                        <p className="scan-section-label">From local database</p>
+                        {filtered.map(product => (
+                            <ProductCard
+                                key={product.id}
                                 product={product}
                                 onAdd={handleAdd}
                                 expanded={expandedProduct === product.id}
-                                showDetails={() => setExpandedProduct(
-                                    expandedProduct === product.id ? null : product.id
-                                )}
+                                showDetails={() => setExpandedProduct(expandedProduct === product.id ? null : product.id)}
+                                frequency={selectedFrequency}
                             />
-                            <div className="source-attribution">
-                                {product.nova_group && <span className="badge badge-nova">NOVA {product.nova_group}</span>}
-                                {product.additives_tags?.length > 0 && (
-                                    <span className="badge badge-additives">{product.additives_tags.length} additives</span>
-                                )}
-                            </div>
-                        </div>
-                    ))}
+                        ))}
+                    </div>
+                )}
 
-                </div>
-            )}
+                {/* Today's logged products */}
+                {todayProducts.length > 0 && !isShowingResults && (
+                    <div>
+                        <p className="scan-section-label">Today's products ({todayProducts.length})</p>
+                        {todayProducts.map((event, i) => (
+                            <ProductCard
+                                key={i}
+                                product={event.product}
+                                frequency={event.frequency || 'daily'}
+                                onRemove={() => handleRemove(i)}
+                                expanded={false}
+                            />
+                        ))}
+                    </div>
+                )}
 
-            {/* Today's products */}
-            {todayProducts.length > 0 && (
-                <div style={{ marginBottom: 20 }}>
-                    <div className="card-title"><ClipboardList size={14} style={{ marginRight: 6, verticalAlign: -2 }} />Today's Products ({todayProducts.length})</div>
-                    {todayProducts.map((event, i) => (
-                        <ProductCard
-                            key={i}
-                            product={event.product}
-                            frequency={event.frequency || 'daily'}
-                            onRemove={() => handleRemove(i)}
-                            expanded={false}
-                        />
-                    ))}
-                </div>
-            )}
-
-            {/* User-submitted products */}
-            {pendingProducts.length > 0 && (
-                <div style={{ marginBottom: 20 }}>
-                    <div className="card-title"><User size={14} style={{ marginRight: 6, verticalAlign: -2 }} />Your Submitted Products ({pendingProducts.length})</div>
-                    {pendingProducts.map((product) => (
-                        <ProductCard
-                            key={product.id}
-                            product={product}
-                            onAdd={handleAdd}
-                            expanded={expandedProduct === product.id}
-                            showDetails={() => setExpandedProduct(
-                                expandedProduct === product.id ? null : product.id
-                            )}
-                        />
-                    ))}
-                </div>
-            )}
-
-            {/* Local products */}
-            <div className="card-title">
-                <Package size={14} style={{ marginRight: 6, verticalAlign: -2 }} />Built-in Products ({filtered.length})
-            </div>
-            {filtered.length === 0 ? (
-                <div className="empty-state">
-                    <div className="empty-state-icon"><Search size={32} color="var(--text-muted)" /></div>
-                    <div className="empty-state-text">No products found matching your search.</div>
-                </div>
-            ) : (
-                filtered.map(product => (
-                    <ProductCard
-                        key={product.id}
-                        product={product}
-                        onAdd={handleAdd}
-                        expanded={expandedProduct === product.id}
-                        showDetails={() => setExpandedProduct(
-                            expandedProduct === product.id ? null : product.id
-                        )}
-                    />
-                ))
-            )}
-
-            <div className="disclaimer">
-                Hormone impact scores are based on known ingredient-hormone associations.
-                Actual impact depends on dose, exposure route, frequency, and individual biology.
+                {/* Show today's products alongside search */}
+                {todayProducts.length > 0 && isShowingResults && !barcodeResult && !showSubmitForm && (
+                    <div style={{ marginTop: 8 }}>
+                        <button className="scan-toggle-btn" onClick={() => setShowLocalProducts(v => !v)}>
+                            {showLocalProducts ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                            Today's {todayProducts.length} logged product{todayProducts.length !== 1 ? 's' : ''}
+                        </button>
+                        {showLocalProducts && todayProducts.map((event, i) => (
+                            <ProductCard
+                                key={i}
+                                product={event.product}
+                                frequency={event.frequency || 'daily'}
+                                onRemove={() => handleRemove(i)}
+                                expanded={false}
+                            />
+                        ))}
+                    </div>
+                )}
             </div>
         </div>
     );

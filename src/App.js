@@ -20,9 +20,9 @@ function App() {
     <Router>
       <div className="app-container">
         <Routes>
-          <Route path="/" element={<Dashboard />} />
+          <Route path="/" element={<ProductScan />} />
           <Route path="/log" element={<DailyLog />} />
-          <Route path="/products" element={<ProductScan />} />
+          <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/history" element={<History />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
