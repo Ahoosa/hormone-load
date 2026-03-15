@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { Shield, ShieldAlert, ShieldCheck, HelpCircle, ArrowRight, TrendingUp } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { getDailyLog, getProfile, getProductEvents } from '../utils/storage';
+import { getProfile, getProductEvents } from '../utils/storage';
 import { getToday } from '../utils/dateUtils';
 import { computeDailyOverview } from '../scoring/edcScoring';
 
