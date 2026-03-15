@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Moon, Dumbbell, Wine, Coffee, Beef, Salad, Shield, ShieldCheck, ShieldAlert, HelpCircle } from 'lucide-react';
+import { Moon, Dumbbell, Wine, Coffee, Salad, Shield, ShieldCheck, ShieldAlert, HelpCircle } from 'lucide-react';
 import { getDailyLog, saveDailyLog, getProfile, getProductEvents, saveScores } from '../utils/storage';
 import { getToday } from '../utils/dateUtils';
 import { computeDailyOverview } from '../scoring/edcScoring';

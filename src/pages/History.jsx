@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { HelpCircle, ArrowRight, Activity, Calendar } from 'lucide-react';
+import { HelpCircle, ArrowRight, Calendar } from 'lucide-react';
 import { getAllScores, getProductEvents } from '../utils/storage';
 import { getToday, getDaysInMonth, getMonthName, formatDate } from '../utils/dateUtils';
 

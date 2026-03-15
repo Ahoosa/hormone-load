@@ -9,7 +9,6 @@ export default function Dashboard() {
     const navigate = useNavigate();
     const today = getToday();
 
-    const todayLog = getDailyLog(today);
     const profile = useMemo(() => getProfile() || {}, []);
     const events = useMemo(() => getProductEvents(today), [today]);
 
