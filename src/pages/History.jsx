@@ -1,15 +1,7 @@
 import React, { useState, useMemo } from 'react';
-import { ClipboardList } from 'lucide-react';
-import AxisScoreCard from '../components/AxisScoreCard';
-import PenaltyBreakdown from '../components/PenaltyBreakdown';
-import { getAllScores } from '../utils/storage';
+import { HelpCircle, ArrowRight, Activity, Calendar } from 'lucide-react';
+import { getAllScores, getProductEvents } from '../utils/storage';
 import { getToday, getDaysInMonth, getMonthName, formatDate } from '../utils/dateUtils';
-
-function getScoreClass(v) {
-    if (v >= 80) return 'good';
-    if (v >= 50) return 'ok';
-    return 'bad';
-}
 
 export default function History() {
     const todayDate = new Date();
@@ -44,31 +36,57 @@ export default function History() {
         const firstDayOfWeek = new Date(viewYear, viewMonth, 1).getDay();
 
         const days = [];
-        // Empty cells for days before month starts
         for (let i = 0; i < firstDayOfWeek; i++) {
             days.push({ day: null, date: null });
         }
-        // Month days
         for (let d = 1; d <= daysInMonth; d++) {
             const date = formatDate(new Date(viewYear, viewMonth, d));
             const scoreData = allScores[date];
             days.push({
                 day: d,
                 date,
-                score: scoreData?.overall ?? null,
+                level: scoreData?.overallLevel ?? null,
                 isToday: date === today,
             });
         }
         return days;
     }, [viewYear, viewMonth, allScores, today]);
 
-    const selectedScores = selectedDate ? allScores[selectedDate] : null;
+    const selectedDayData = selectedDate ? allScores[selectedDate] : null;
+    const selectedEventsCount = selectedDate ? getProductEvents(selectedDate).length : 0;
+
+    // Monthly summary stats
+    const monthStats = useMemo(() => {
+        let loggedDays = 0;
+        let highSignals = 0;
+        const driverCounts = {};
+
+        for (const [date, data] of Object.entries(allScores)) {
+            const d = new Date(date + 'T12:00:00');
+            if (d.getFullYear() === viewYear && d.getMonth() === viewMonth) {
+                loggedDays++;
+                if (data.overallLevel === 'Elevated Signal') highSignals++;
+
+                if (data.mainDrivers) {
+                    data.mainDrivers.forEach(drv => {
+                        const name = drv.split('(')[0].trim();
+                        driverCounts[name] = (driverCounts[name] || 0) + 1;
+                    });
+                }
+            }
+        }
+
+        const sortedDrivers = Object.entries(driverCounts).sort((a, b) => b[1] - a[1]);
+        const topMonthlyDriver = sortedDrivers.length > 0 ? sortedDrivers[0][0] : null;
+
+        return { loggedDays, highSignals, topMonthlyDriver };
+    }, [viewYear, viewMonth, allScores]);
 
     return (
-        <div className="page">
+        <div className="page" style={{ paddingBottom: 60 }}>
             <div className="page-header">
                 <h1 className="page-title">History</h1>
-                <p className="page-subtitle">Your hormone load over time</p>
+                <p className="page-subtitle">Exposure patterns over time</p>
             </div>
 
             {/* Calendar nav */}
@@ -83,94 +101,109 @@ export default function History() {
                 {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d, i) => (
                     <div key={i} className="calendar-header">{d}</div>
                 ))}
-                {calendarDays.map((cell, i) => (
-                    <div
-                        key={i}
-                        className={[
-                            'calendar-cell',
-                            cell.day === null ? 'empty' : '',
-                            cell.isToday ? 'today' : '',
-                            cell.score !== null ? 'has-score' : '',
-                            cell.score !== null ? `score-${getScoreClass(cell.score)}` : '',
-                            selectedDate === cell.date ? 'selected' : '',
-                        ].join(' ')}
-                        onClick={() => cell.date && setSelectedDate(cell.date === selectedDate ? null : cell.date)}
-                        style={selectedDate === cell.date ? {
-                            background: 'rgba(99, 102, 241, 0.15)',
-                            border: '1px solid rgba(99, 102, 241, 0.4)',
-                        } : {}}
-                    >
-                        {cell.day}
+                {calendarDays.map((cell, i) => {
+                    let dotClass = '';
+                    if (cell.level === 'Elevated Signal') dotClass = 'dot-elevated';
+                    else if (cell.level === 'Moderate Signal') dotClass = 'dot-moderate';
+                    else if (cell.level === 'Low Signal') dotClass = 'dot-low';
+                    else if (cell.level) dotClass = 'dot-unclear';
+
+                    return (
+                        <div
+                            key={i}
+                            className={[
+                                'calendar-cell',
+                                cell.day === null ? 'empty' : '',
+                                cell.isToday ? 'today' : '',
+                                selectedDate === cell.date ? 'selected' : '',
+                            ].join(' ')}
+                            onClick={() => cell.date && setSelectedDate(cell.date === selectedDate ? null : cell.date)}
+                        >
+                            <span>{cell.day}</span>
+                            {dotClass && <div className={`calendar-dot ${dotClass}`} />}
+                        </div>
+                    );
+                })}
+            </div>
+
+            {/* Monthly Summary */}
+            <div className="card" style={{ marginTop: 20, marginBottom: 20 }}>
+                <div className="card-title" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <Calendar size={14} />
+                    {getMonthName(viewMonth)} Trends
+                </div>
+
+                {monthStats.loggedDays === 0 ? (
+                    <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>No logs this month.</div>
+                ) : (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                            <span style={{ fontSize: 13, color: 'var(--text-secondary)' }}>Days Tracked</span>
+                            <span style={{ fontSize: 13, fontWeight: 700 }}>{monthStats.loggedDays}</span>
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                            <span style={{ fontSize: 13, color: 'var(--text-secondary)' }}>Elevated Days</span>
+                            <span style={{ fontSize: 13, fontWeight: 700, color: monthStats.highSignals > 0 ? '#ef4444' : 'inherit' }}>
+                                {monthStats.highSignals}
+                            </span>
+                        </div>
+                        {monthStats.topMonthlyDriver && (
+                            <div style={{ background: 'var(--bg-secondary)', padding: 12, borderRadius: 8, marginTop: 4 }}>
+                                <div style={{ fontSize: 11, color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: 4, fontWeight: 700 }}>Most Common Factor</div>
+                                <div style={{ fontSize: 14, color: 'var(--text-primary)', fontWeight: 600 }}>{monthStats.topMonthlyDriver}</div>
+                            </div>
+                        )}
                     </div>
-                ))}
+                )}
             </div>
 
             {/* Selected day details */}
-            {selectedDate && selectedScores && (
+            {selectedDate && (
                 <div className="fade-in">
-                    <div className="card" style={{ marginBottom: 12 }}>
-                        <div className="card-title">{new Date(selectedDate + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</div>
-                        <div style={{ textAlign: 'center', marginBottom: 12 }}>
-                            <span
-                                style={{
-                                    fontSize: 36,
-                                    fontWeight: 800,
-                                    color: selectedScores.overall >= 80 ? 'var(--score-good)' :
-                                        selectedScores.overall >= 50 ? 'var(--score-ok)' : 'var(--score-bad)',
-                                }}
-                            >
-                                {selectedScores.overall}
-                            </span>
-                            <span style={{ fontSize: 13, color: 'var(--text-muted)', marginLeft: 4 }}>overall</span>
-                        </div>
-                    </div>
+                    <h3 style={{ fontSize: 15, fontWeight: 700, marginBottom: 12, marginTop: 24, paddingLeft: 4 }}>
+                        {new Date(selectedDate + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}
+                    </h3>
 
-                    {selectedScores.axes && (
-                        <div className="axis-grid">
-                            <AxisScoreCard axis="metabolic" score={selectedScores.axes.metabolic} />
-                            <AxisScoreCard axis="stress" score={selectedScores.axes.stress} />
-                            <AxisScoreCard axis="reproductive" score={selectedScores.axes.reproductive} />
-                            <AxisScoreCard axis="thyroid" score={selectedScores.axes.thyroid} />
+                    {selectedDayData ? (
+                        <>
+                            <div className="overview-hero" style={{ padding: 16, marginBottom: 16 }}>
+                                <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: 8 }}>
+                                    Exposure Level
+                                </div>
+                                <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--text-primary)' }}>
+                                    {selectedDayData.overallLevel || 'Legacy Numeric Score'}
+                                </div>
+                                {selectedDayData.overallLevel && (
+                                    <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 8 }}>
+                                        Confidence: {selectedDayData.confidenceSummary || 'N/A'}
+                                    </div>
+                                )}
+                            </div>
+
+                            {selectedDayData.mainDrivers && selectedDayData.mainDrivers.length > 0 && (
+                                <div className="overview-section">
+                                    <h2 className="overview-section-title" style={{ fontSize: 13 }}>Top Drivers</h2>
+                                    <ul className="driver-list">
+                                        {selectedDayData.mainDrivers.map((driver, i) => (
+                                            <li key={i} className="driver-item" style={{ padding: '10px 14px', fontSize: 13 }}>
+                                                <ArrowRight size={12} className="driver-icon" />
+                                                <span>{driver}</span>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </div>
+                            )}
+
+                            <div style={{ fontSize: 12, color: 'var(--text-secondary)', textAlign: 'center', marginTop: 16 }}>
+                                {selectedEventsCount} scanned item{selectedEventsCount !== 1 ? 's' : ''} logged on this day.
+                            </div>
+                        </>
+                    ) : (
+                        <div className="card" style={{ textAlign: 'center' }}>
+                            <div className="empty-state-icon"><HelpCircle size={32} color="var(--text-muted)" /></div>
+                            <p style={{ color: 'var(--text-secondary)', fontSize: 13 }}>No data logged.</p>
                         </div>
                     )}
-
-                    {selectedScores.explanations && selectedScores.explanations.length > 0 && (
-                        <PenaltyBreakdown explanations={selectedScores.explanations} />
-                    )}
-                </div>
-            )}
-
-            {selectedDate && !selectedScores && (
-                <div className="card" style={{ textAlign: 'center' }}>
-                    <div className="empty-state-icon"><ClipboardList size={32} color="var(--text-muted)" /></div>
-                    <p style={{ color: 'var(--text-secondary)', fontSize: 13 }}>
-                        No data logged for this day.
-                    </p>
-                </div>
-            )}
-
-            {/* Stats */}
-            {Object.keys(allScores).length > 0 && (
-                <div className="card" style={{ marginTop: 20 }}>
-                    <div className="card-title">Stats</div>
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12, textAlign: 'center' }}>
-                        <div>
-                            <div style={{ fontSize: 24, fontWeight: 800 }}>{Object.keys(allScores).length}</div>
-                            <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Days logged</div>
-                        </div>
-                        <div>
-                            <div style={{ fontSize: 24, fontWeight: 800 }}>
-                                {Math.round(Object.values(allScores).reduce((a, s) => a + (s.overall || 0), 0) / Object.keys(allScores).length)}
-                            </div>
-                            <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Avg score</div>
-                        </div>
-                        <div>
-                            <div style={{ fontSize: 24, fontWeight: 800 }}>
-                                {Math.max(...Object.values(allScores).map(s => s.overall || 0))}
-                            </div>
-                            <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Best day</div>
-                        </div>
-                    </div>
                 </div>
             )}
         </div>

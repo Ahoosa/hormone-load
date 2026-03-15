@@ -1,8 +1,8 @@
 /**
- * EDC Scoring Engine
+ * EDC Exposure Awareness Engine
  * 
- * Matches product ingredients against hazard rules and computes
- * axis-specific impacts with exposure multipliers.
+ * Shifted from a medical "score calculator" to an exposure awareness tool.
+ * Computes qualitative signals, identifies drivers, and surfaces confidence levels.
  */
 
 import hazardRules from '../data/hazardRules';
@@ -10,20 +10,61 @@ import { computeFoodImpacts } from './foodScoring';
 
 /**
  * Usage frequency multipliers.
- * A moisturizer used daily has fundamentally different cumulative exposure
- * than a body wash used once a week.
  */
 export const FREQUENCY_MULTIPLIERS = {
-    daily: 1.0,        // baseline — full impact
-    weekly: 0.45,      // ~3-4x less cumulative exposure
-    occasionally: 0.15, // sporadic use, minimal cumulative
+    daily: 1.0,
+    weekly: 0.45,
+    occasionally: 0.15,
 };
 
 export const FREQUENCY_OPTIONS = [
-    { value: 'daily', label: 'Daily' },
-    { value: 'weekly', label: 'Weekly' },
-    { value: 'occasionally', label: 'Occasionally' },
+    { value: 'daily', label: 'Regularly' },
+    { value: 'weekly', label: 'Sometimes' },
+    { value: 'occasionally', label: 'Rarely' },
 ];
+
+const EVIDENCE_TYPE_MULTIPLIERS = {
+    direct: 1.0,
+    proxy: 0.45,
+};
+
+const CONFIDENCE_MULTIPLIERS = {
+    high: 1.0,
+    moderate: 0.7,
+    low: 0.4,
+};
+
+/**
+ * Maps an internal raw penalty scalar to a UI-facing signal band.
+ */
+function mapPenaltyToSignalLevel(penalty) {
+    if (penalty < 1) return 'Low Signal';
+    if (penalty <= 4) return 'Low Signal';
+    if (penalty <= 10) return 'Moderate Signal';
+    return 'Elevated Signal';
+}
+
+function getOverallConfidence(hasData, matches, foodExplanations) {
+    if (!hasData) return 'low';
+    if (matches.length === 0 && foodExplanations.length === 0) return 'moderate'; // Confident it's clean, assuming data is complete
+
+    // Average confidence of the hits
+    let totalScore = 0;
+    let count = 0;
+    for (const m of matches) {
+        if (m.confidence === 'high') totalScore += 3;
+        else if (m.confidence === 'moderate') totalScore += 2;
+        else totalScore += 1;
+        count++;
+    }
+
+    if (count === 0) return 'moderate';
+
+    const avg = totalScore / count;
+    if (avg >= 2.5) return 'high';
+    if (avg >= 1.5) return 'moderate';
+    return 'low';
+}
 
 /**
  * Analyze a single product's ingredients and return matched hazards.
@@ -32,19 +73,38 @@ export function analyzeProduct(product) {
     const ingredientText = (product.ingredients || '').toLowerCase();
     const matches = [];
 
+    // Tracks matched categories to apply diminishing returns.
+    const categoryHits = {};
+
     for (const rule of hazardRules) {
+        let matched = false;
         for (const pattern of rule.matchPatterns) {
             if (pattern.test(ingredientText)) {
-                matches.push({
-                    ruleId: rule.id,
-                    category: rule.category,
-                    impacts: { ...rule.impacts },
-                    confidence: rule.confidence,
-                    mechanism: rule.mechanism,
-                    exposureNote: rule.exposureNote,
-                });
-                break; // don't double-match same rule
+                matched = true;
+                break;
             }
+        }
+
+        if (matched) {
+            categoryHits[rule.category] = (categoryHits[rule.category] || 0) + 1;
+            const hitNumber = categoryHits[rule.category];
+
+            // Diminishing returns: 1st hit = 100%, 2nd = 60%, 3rd+ = 35%
+            let categoryMultiplier = 1.0;
+            if (hitNumber === 2) categoryMultiplier = 0.6;
+            else if (hitNumber >= 3) categoryMultiplier = 0.35;
+
+            matches.push({
+                ruleId: rule.id,
+                category: rule.category,
+                impacts: { ...rule.impacts },
+                confidence: rule.confidence,
+                evidenceType: rule.evidenceType || 'direct',
+                shortReason: rule.shortReason || 'Contains flagged compound',
+                detailReason: rule.detailReason || rule.mechanism || '',
+                exposureNote: rule.exposureNote,
+                categoryMultiplier
+            });
         }
     }
 
@@ -52,93 +112,163 @@ export function analyzeProduct(product) {
 }
 
 /**
- * Compute EDC scores from a list of product events for the day.
- * Each event = { product, isLeaveOn, ... }
- * 
- * Leave-on products get 1.5x exposure multiplier.
- * Rinse-off products get 0.5x multiplier.
+ * Compute daily overview from a list of product events.
  */
-export function computeEDCScores(productEvents, profile = {}) {
+export function computeDailyOverview(productEvents, profile = {}) {
+    let internalChemicalPenalty = 0;
+    let internalFoodPenalty = 0;
+
     const impacts = { metabolic: 0, stress: 0, reproductive: 0, thyroid: 0 };
-    const explanations = [];
+    const explanations = {
+        chemical: [],
+        food: [],
+    };
+
+    let totalProductsWithData = 0;
 
     for (const event of productEvents) {
         const product = event.product || event;
         const isLeaveOn = product.isLeaveOn !== undefined ? product.isLeaveOn : event.isLeaveOn;
         const exposureMultiplier = isLeaveOn ? 1.5 : 0.5;
 
-        // Frequency multiplier (default: daily)
         const freq = event.frequency || 'daily';
         const freqMultiplier = FREQUENCY_MULTIPLIERS[freq] ?? 1.0;
 
-        // Vulnerability multiplier
         let vulnMultiplier = 1.0;
         if (profile.pregnant) vulnMultiplier = 1.4;
         else if (profile.thyroidCondition) vulnMultiplier = 1.2;
 
+        const hasEnoughData = Boolean(product.ingredients?.trim()) ||
+            Boolean(product.nova_group) ||
+            Boolean(product.additives_tags?.length) ||
+            Boolean(product.nutriments && Object.keys(product.nutriments).length > 0);
+
+        if (hasEnoughData) totalProductsWithData++;
+
+        // Chemical
         const matches = analyzeProduct(product);
+        let productChemicalPenalty = 0;
 
         for (const match of matches) {
+            const confMult = CONFIDENCE_MULTIPLIERS[match.confidence] || 0.7;
+            const evidMult = EVIDENCE_TYPE_MULTIPLIERS[match.evidenceType] || 1.0;
+            const catMult = match.categoryMultiplier || 1.0;
+
             for (const [axis, delta] of Object.entries(match.impacts)) {
                 if (delta === 0) continue;
-                const adjustedDelta = Math.round(delta * exposureMultiplier * freqMultiplier * vulnMultiplier);
+
+                const absDelta = Math.abs(delta);
+                const adjustedDelta = absDelta * exposureMultiplier * freqMultiplier * vulnMultiplier * confMult * evidMult * catMult;
+
+                productChemicalPenalty += adjustedDelta;
                 impacts[axis] += adjustedDelta;
-                explanations.push({
+
+                explanations.chemical.push({
                     axis,
-                    delta: adjustedDelta,
-                    reason: `${product.name}: ${match.category}`,
-                    confidence: match.confidence,
-                    mechanism: match.mechanism,
+                    driver: `${product.name} (${match.shortReason})`,
                     productName: product.name,
-                    frequency: freq,
+                    category: product.category,
+                    contribution: adjustedDelta,
+                });
+            }
+        }
+        internalChemicalPenalty += productChemicalPenalty;
+
+        // Food
+        if (product.nova_group || product.additives_tags || product.nutriments) {
+            const foodResult = computeFoodImpacts(product);
+            let productFoodPenalty = 0;
+
+            for (const [axis, delta] of Object.entries(foodResult.impacts)) {
+                if (delta === 0) continue;
+                const absDelta = Math.abs(delta);
+                const adjustedDelta = absDelta * freqMultiplier;
+
+                productFoodPenalty += adjustedDelta;
+                impacts[axis] += adjustedDelta;
+            }
+
+            internalFoodPenalty += productFoodPenalty;
+
+            for (const expl of foodResult.explanations) {
+                explanations.food.push({
+                    driver: `${product.name} (${expl.reason})`,
+                    productName: product.name,
+                    category: 'food',
+                    contribution: Object.values(expl.impacts).reduce((a, b) => a + Math.abs(b), 0) * freqMultiplier
                 });
             }
         }
     }
 
-    // Merge food-specific impacts (NOVA, additives, nutriments)
-    for (const event of productEvents) {
-        const product = event.product || event;
-        const freq = event.frequency || 'daily';
-        const freqMult = FREQUENCY_MULTIPLIERS[freq] ?? 1.0;
+    const totalInternalPenalty = internalChemicalPenalty + internalFoodPenalty;
+    const overallLevel = totalProductsWithData === 0 && productEvents.length > 0 ? 'Unclear' : mapPenaltyToSignalLevel(totalInternalPenalty);
 
-        if (product.nova_group || product.additives_tags || product.nutriments) {
-            const foodResult = computeFoodImpacts(product);
-            for (const [axis, delta] of Object.entries(foodResult.impacts)) {
-                impacts[axis] += Math.round(delta * freqMult);
-            }
-            // Tag food explanations with frequency-adjusted deltas
-            for (const expl of foodResult.explanations) {
-                const adjusted = {};
-                for (const [a, d] of Object.entries(expl.impacts)) {
-                    adjusted[a] = Math.round(d * freqMult);
-                }
-                explanations.push({ ...expl, impacts: adjusted, frequency: freq });
-            }
+    // Sort to find top drivers
+    const allExpls = [...explanations.chemical, ...explanations.food].sort((a, b) => b.contribution - a.contribution);
+    const mainDrivers = Array.from(new Set(allExpls.map(e => e.driver))).slice(0, 4);
+
+    let mostAffectedAxis = null;
+    let maxImpact = 0;
+    for (const [axis, val] of Object.entries(impacts)) {
+        if (val > maxImpact) {
+            maxImpact = val;
+            mostAffectedAxis = axis;
         }
     }
 
-    return { impacts, explanations };
+    return {
+        overallLevel,
+        mainDrivers,
+        mostAffectedAxis,
+        impacts, // Exposing for relative breakdown, not raw scores
+        confidenceSummary: totalProductsWithData === productEvents.length ? 'high' : 'moderate',
+        totalInternalPenalty
+    };
 }
 
 /**
- * Get a summary score for a product (0-100, 100 = clean).
+ * Get product assessment object (replaces getProductScore).
  */
-export function getProductScore(product, frequency = 'daily') {
+export function getProductAssessment(product, frequency = 'daily') {
+    const hasEnoughData = Boolean(product.ingredients?.trim()) ||
+        Boolean(product.nova_group) ||
+        Boolean(product.additives_tags?.length) ||
+        Boolean(product.nutriments && Object.keys(product.nutriments).length > 0);
+
+    if (!hasEnoughData) {
+        return {
+            signalLevel: 'Unclear',
+            confidence: 'low',
+            chemicalSignals: [],
+            foodSignals: [],
+            totalInternalPenalty: 0,
+            hasOptions: false,
+            frequency,
+            notes: ['Not enough ingredient or food data to assess this item reliably.']
+        };
+    }
+
     const matches = analyzeProduct(product);
     const freqMult = FREQUENCY_MULTIPLIERS[frequency] ?? 1.0;
 
     // EDC ingredient-based impact
-    let totalImpact = 0;
-    for (const match of matches) {
-        for (const delta of Object.values(match.impacts)) {
-            totalImpact += Math.abs(delta);
-        }
-    }
-
+    let chemicalPenalty = 0;
     const isLeaveOn = product.isLeaveOn;
     const exposureMult = isLeaveOn ? 1.5 : 0.5;
-    const adjustedImpact = totalImpact * exposureMult * freqMult;
+
+    for (const match of matches) {
+        const confMult = CONFIDENCE_MULTIPLIERS[match.confidence] || 0.7;
+        const evidMult = EVIDENCE_TYPE_MULTIPLIERS[match.evidenceType] || 1.0;
+        const catMult = match.categoryMultiplier || 1.0;
+
+        let matchTotal = 0;
+        for (const delta of Object.values(match.impacts)) {
+            matchTotal += Math.abs(delta);
+        }
+
+        chemicalPenalty += matchTotal * exposureMult * freqMult * confMult * evidMult * catMult;
+    }
 
     // Food-specific impact (NOVA, additives, nutriments)
     let foodPenalty = 0;
@@ -148,21 +278,36 @@ export function getProductScore(product, frequency = 'daily') {
         for (const delta of Object.values(foodResult.impacts)) {
             foodPenalty += Math.abs(delta);
         }
+        // Apply frequency to food
+        foodPenalty = foodPenalty * freqMult;
         foodExplanations = foodResult.explanations;
     }
 
-    // Combined score: EDC (×5 weight) + Food (×3 weight, lower since food is daily exposure)
-    const combinedPenalty = adjustedImpact * 5 + foodPenalty * freqMult * 3;
-    let score = Math.max(0, Math.min(100, 100 - combinedPenalty));
+    const totalInternalPenalty = chemicalPenalty + foodPenalty;
+    const signalLevel = mapPenaltyToSignalLevel(totalInternalPenalty);
+    const confidence = getOverallConfidence(hasEnoughData, matches, foodExplanations);
 
-    // Baseline: products with no matches AND no food data get 95
-    if (matches.length === 0 && foodPenalty === 0) score = 95;
+    // Pluck top drivers
+    const topDrivers = [];
+    for (const match of matches.slice(0, 2)) {
+        if (!topDrivers.includes(match.shortReason)) {
+            topDrivers.push(match.shortReason);
+        }
+    }
+    for (const f of foodExplanations.slice(0, 2)) {
+        if (!topDrivers.includes(f.reason)) {
+            topDrivers.push(f.reason);
+        }
+    }
 
-    let label = 'Clean';
-    if (score < 30) label = 'High Concern';
-    else if (score < 60) label = 'Moderate Concern';
-    else if (score < 80) label = 'Low Concern';
-    else label = 'Minimal Concern';
-
-    return { score: Math.round(score), label, matches, foodExplanations, frequency };
+    return {
+        signalLevel,
+        confidence,
+        chemicalSignals: matches,
+        foodSignals: foodExplanations,
+        topDrivers: topDrivers.slice(0, 3),
+        totalInternalPenalty,
+        usageContext: isLeaveOn === undefined ? (product.category === 'food' ? 'food' : 'unknown') : (isLeaveOn ? 'leave-on' : 'rinse-off'),
+        frequency
+    };
 }

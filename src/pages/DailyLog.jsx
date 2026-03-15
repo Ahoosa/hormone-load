@@ -1,16 +1,9 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Moon, Dumbbell, Wine, Coffee, Beef, Salad, AlertTriangle } from 'lucide-react';
+import { Moon, Dumbbell, Wine, Coffee, Beef, Salad, Shield, ShieldCheck, ShieldAlert, HelpCircle } from 'lucide-react';
 import { getDailyLog, saveDailyLog, getProfile, getProductEvents, saveScores } from '../utils/storage';
 import { getToday } from '../utils/dateUtils';
-import { computeBehaviorScores } from '../scoring/behaviorScoring';
-import { computeEDCScores } from '../scoring/edcScoring';
-
-function getScoreClass(v) {
-    if (v >= 80) return 'good';
-    if (v >= 50) return 'ok';
-    return 'bad';
-}
+import { computeDailyOverview } from '../scoring/edcScoring';
 
 export default function DailyLog() {
     const navigate = useNavigate();
@@ -37,128 +30,102 @@ export default function DailyLog() {
         setLog(prev => ({ ...prev, [field]: value }));
     };
 
-    // Live score preview
+    // Live preview
     const preview = useMemo(() => {
-        const { scores } = computeBehaviorScores(log, profile);
         const events = getProductEvents(today);
-        if (events.length > 0) {
-            const { impacts } = computeEDCScores(events, profile);
-            for (const axis of Object.keys(scores)) {
-                scores[axis] = Math.max(0, Math.min(100, scores[axis] + (impacts[axis] || 0)));
-            }
-        }
-        return scores;
-    }, [log, today, profile]);
+        // We're keeping it simple here and just previewing the EDC/Food exposure
+        // Behavior mapping to the overall signal level could be added later
+        return computeDailyOverview(events, profile);
+    }, [today, profile]); // eslint-disable-line
 
     const handleSave = () => {
         saveDailyLog(today, log);
 
-        // Compute and save full scores
-        const { scores, explanations } = computeBehaviorScores(log, profile);
+        // Compute and save daily overview
         const events = getProductEvents(today);
-        const edcResult = computeEDCScores(events, profile);
+        const overview = computeDailyOverview(events, profile);
 
-        const finalScores = {};
-        for (const axis of Object.keys(scores)) {
-            finalScores[axis] = Math.max(0, Math.min(100, scores[axis] + (edcResult.impacts[axis] || 0)));
-        }
-
-        const allExplanations = [...explanations, ...edcResult.explanations];
-        const overall = Math.round(
-            (finalScores.metabolic + finalScores.stress + finalScores.reproductive + finalScores.thyroid) / 4
-        );
-
+        // Save the new overview structure instead of numeric scores
         saveScores(today, {
-            axes: finalScores,
-            overall,
-            explanations: allExplanations,
+            ...overview,
             timestamp: new Date().toISOString(),
         });
 
-        navigate('/');
+        navigate('/dashboard');
     };
 
+    let badgeClass = 'signal-unclear';
+    let BadgeIcon = HelpCircle;
+    if (preview.overallLevel === 'Low Signal') {
+        badgeClass = 'signal-low';
+        BadgeIcon = ShieldCheck;
+    } else if (preview.overallLevel === 'Moderate Signal') {
+        badgeClass = 'signal-moderate';
+        BadgeIcon = Shield;
+    } else if (preview.overallLevel === 'Elevated Signal') {
+        badgeClass = 'signal-elevated';
+        BadgeIcon = ShieldAlert;
+    }
+
     return (
-        <div className="page">
+        <div className="page" style={{ paddingBottom: 100 }}>
             <div className="page-header">
                 <h1 className="page-title">Daily Log</h1>
                 <p className="page-subtitle">{new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</p>
             </div>
 
-            {/* Live score preview */}
-            <div className="score-preview">
-                {[
-                    { key: 'metabolic', label: 'MET', color: 'var(--metabolic-start)' },
-                    { key: 'stress', label: 'STR', color: 'var(--stress-start)' },
-                    { key: 'reproductive', label: 'REP', color: 'var(--repro-start)' },
-                    { key: 'thyroid', label: 'THY', color: 'var(--thyroid-start)' },
-                ].map(({ key, label, color }) => (
-                    <div className="score-preview-item" key={key}>
-                        <div className={`score-preview-value ${getScoreClass(preview[key])}`} style={{ color }}>
-                            {preview[key]}
-                        </div>
-                        <div className="score-preview-label">{label}</div>
-                    </div>
-                ))}
+            {/* Overview Preview Band */}
+            <div className="overview-hero" style={{ padding: 16, marginBottom: 24 }}>
+                <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: 8 }}>
+                    Current Exposure Signal
+                </div>
+                <div className={`signal-badge ${badgeClass} large-badge`} style={{ marginBottom: 0 }}>
+                    <BadgeIcon size={16} />
+                    <span>{preview.overallLevel}</span>
+                </div>
             </div>
 
             {/* Sleep */}
-            <div className="quick-input">
+            <div className="quick-input-row">
                 <div className="quick-input-left">
-                    <div className="quick-input-icon"><Moon size={24} /></div>
-                    <div>
-                        <div className="quick-input-label">Sleep</div>
-                        <div className="quick-input-sub">Hours last night</div>
-                    </div>
+                    <div className="quick-input-icon"><Moon size={20} /></div>
+                    <div className="quick-input-label">Sleep</div>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <span style={{ fontSize: 20, fontWeight: 800, minWidth: 40, textAlign: 'center' }}>
-                        {log.sleepHours}h
-                    </span>
-                </div>
-            </div>
-            <div style={{ padding: '0 16px 20px' }}>
-                <input
-                    type="range"
-                    min="0"
-                    max="12"
-                    step="0.5"
-                    value={log.sleepHours}
-                    onChange={(e) => updateLog('sleepHours', parseFloat(e.target.value))}
-                />
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, color: 'var(--text-muted)', marginTop: 4 }}>
-                    <span>0h</span>
-                    <span style={{ color: log.sleepHours >= 7 && log.sleepHours <= 9 ? 'var(--score-good)' : 'var(--text-muted)' }}>
-                        7-9h ideal
-                    </span>
-                    <span>12h</span>
+                <div className="quick-input-right">
+                    <span className="compact-value">{log.sleepHours}h</span>
+                    <input
+                        type="range"
+                        min="0"
+                        max="12"
+                        step="0.5"
+                        value={log.sleepHours}
+                        onChange={(e) => updateLog('sleepHours', parseFloat(e.target.value))}
+                        className="compact-slider"
+                    />
                 </div>
             </div>
 
             {/* Exercise */}
-            <div className="quick-input">
-                <div className="quick-input-left">
-                    <div className="quick-input-icon"><Dumbbell size={24} /></div>
-                    <div>
-                        <div className="quick-input-label">Exercise</div>
-                        <div className="quick-input-sub">{log.exerciseType === 'none' ? 'None today' : `${log.exerciseMinutes} min ${log.exerciseType}`}</div>
-                    </div>
+            <div className="quick-input-row" style={{ flexDirection: 'column', alignItems: 'stretch' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
+                    <div className="quick-input-icon"><Dumbbell size={20} /></div>
+                    <div className="quick-input-label">Exercise</div>
                 </div>
-            </div>
-            <div style={{ padding: '0 16px 8px' }}>
-                <div className="chip-group" style={{ marginBottom: 12 }}>
-                    {['none', 'resistance', 'cardio', 'HIIT', 'yoga', 'walking'].map(t => (
+                <div className="chip-group" style={{ marginBottom: 8 }}>
+                    {['none', 'resistance', 'cardio', 'yoga', 'walking'].map(t => (
                         <div
                             key={t}
                             className={`chip ${log.exerciseType === t ? 'active' : ''}`}
                             onClick={() => updateLog('exerciseType', t)}
+                            style={{ padding: '6px 12px', fontSize: 13 }}
                         >
                             {t === 'none' ? 'None' : t.charAt(0).toUpperCase() + t.slice(1)}
                         </div>
                     ))}
                 </div>
                 {log.exerciseType !== 'none' && (
-                    <div style={{ marginBottom: 8 }}>
+                    <div className="quick-input-right" style={{ alignSelf: 'flex-end', width: '100%', justifyContent: 'flex-end' }}>
+                        <span className="compact-value">{log.exerciseMinutes} min</span>
                         <input
                             type="range"
                             min="0"
@@ -166,120 +133,64 @@ export default function DailyLog() {
                             step="5"
                             value={log.exerciseMinutes}
                             onChange={(e) => updateLog('exerciseMinutes', parseInt(e.target.value))}
+                            className="compact-slider"
+                            style={{ width: '60%' }}
                         />
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, color: 'var(--text-muted)', marginTop: 4 }}>
-                            <span>0 min</span>
-                            <span>{log.exerciseMinutes} min</span>
-                            <span>120 min</span>
-                        </div>
                     </div>
                 )}
             </div>
 
             {/* Alcohol */}
-            <div className="quick-input">
+            <div className="quick-input-row">
                 <div className="quick-input-left">
-                    <div className="quick-input-icon"><Wine size={24} /></div>
-                    <div>
-                        <div className="quick-input-label">Alcohol</div>
-                        <div className="quick-input-sub">Drinks today</div>
-                    </div>
+                    <div className="quick-input-icon"><Wine size={20} /></div>
+                    <div className="quick-input-label">Alcohol Drinks</div>
                 </div>
-                <div className="counter">
-                    <button
-                        className="counter-btn"
-                        onClick={() => updateLog('alcoholDrinks', Math.max(0, log.alcoholDrinks - 1))}
-                    >−</button>
+                <div className="counter compact-counter">
+                    <button className="counter-btn" onClick={() => updateLog('alcoholDrinks', Math.max(0, log.alcoholDrinks - 1))}>−</button>
                     <span className="counter-value">{log.alcoholDrinks}</span>
-                    <button
-                        className="counter-btn"
-                        onClick={() => updateLog('alcoholDrinks', Math.min(10, log.alcoholDrinks + 1))}
-                    >+</button>
+                    <button className="counter-btn" onClick={() => updateLog('alcoholDrinks', Math.min(10, log.alcoholDrinks + 1))}>+</button>
                 </div>
             </div>
 
             {/* Caffeine */}
-            <div className="quick-input">
-                <div className="quick-input-left">
-                    <div className="quick-input-icon"><Coffee size={24} /></div>
-                    <div>
-                        <div className="quick-input-label">Caffeine</div>
-                        <div className="quick-input-sub">Latest intake</div>
-                    </div>
+            <div className="quick-input-row" style={{ flexDirection: 'column', alignItems: 'stretch' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
+                    <div className="quick-input-icon"><Coffee size={20} /></div>
+                    <div className="quick-input-label">Caffeine Intake</div>
                 </div>
-            </div>
-            <div style={{ padding: '0 16px 20px' }}>
                 <div className="chip-group">
-                    {[
-                        { value: 'none', label: 'None' },
-                        { value: 'morning', label: 'Morning' },
-                        { value: 'afternoon', label: 'Afternoon' },
-                        { value: 'evening', label: 'Evening' },
-                    ].map(({ value, label }) => (
+                    {['none', 'morning', 'afternoon', 'evening'].map(t => (
                         <div
-                            key={value}
-                            className={`chip ${log.caffeineTiming === value ? 'active' : ''}`}
-                            onClick={() => updateLog('caffeineTiming', value)}
+                            key={t}
+                            className={`chip ${log.caffeineTiming === t ? 'active' : ''}`}
+                            onClick={() => updateLog('caffeineTiming', t)}
+                            style={{ padding: '6px 12px', fontSize: 13 }}
                         >
-                            {label}
+                            {t === 'none' ? 'None' : t.charAt(0).toUpperCase() + t.slice(1)}
                         </div>
                     ))}
                 </div>
             </div>
 
-            {/* UPF */}
-            <div className="quick-input">
+            {/* UPF & Fiber (Simplified) */}
+            <div className="quick-input-row">
                 <div className="quick-input-left">
-                    <div className="quick-input-icon"><Beef size={24} /></div>
-                    <div>
-                        <div className="quick-input-label">Ultra-Processed</div>
-                        <div className="quick-input-sub">Servings today</div>
-                    </div>
+                    <div className="quick-input-icon"><Salad size={20} /></div>
+                    <div className="quick-input-label">Veg / Fiber Servings</div>
                 </div>
-                <div className="counter">
-                    <button
-                        className="counter-btn"
-                        onClick={() => updateLog('upfServings', Math.max(0, log.upfServings - 1))}
-                    >−</button>
-                    <span className="counter-value">{log.upfServings}</span>
-                    <button
-                        className="counter-btn"
-                        onClick={() => updateLog('upfServings', Math.min(10, log.upfServings + 1))}
-                    >+</button>
-                </div>
-            </div>
-
-            {/* Fiber */}
-            <div className="quick-input">
-                <div className="quick-input-left">
-                    <div className="quick-input-icon"><Salad size={24} /></div>
-                    <div>
-                        <div className="quick-input-label">Fiber</div>
-                        <div className="quick-input-sub">Servings today</div>
-                    </div>
-                </div>
-                <div className="counter">
-                    <button
-                        className="counter-btn"
-                        onClick={() => updateLog('fiberServings', Math.max(0, log.fiberServings - 1))}
-                    >−</button>
+                <div className="counter compact-counter">
+                    <button className="counter-btn" onClick={() => updateLog('fiberServings', Math.max(0, log.fiberServings - 1))}>−</button>
                     <span className="counter-value">{log.fiberServings}</span>
-                    <button
-                        className="counter-btn"
-                        onClick={() => updateLog('fiberServings', Math.min(10, log.fiberServings + 1))}
-                    >+</button>
+                    <button className="counter-btn" onClick={() => updateLog('fiberServings', Math.min(10, log.fiberServings + 1))}>+</button>
                 </div>
             </div>
 
-            <div style={{ padding: '24px 0' }}>
-                <button className="btn btn-primary btn-block" onClick={handleSave}>
-                    Save & View Scores →
+            {/* Actions */}
+            <div className="sticky-bottom" style={{ position: 'fixed', bottom: 0, left: 0, right: 0, padding: '16px 20px', background: '#fff', borderTop: '1px solid var(--border-medium)', maxWidth: 480, margin: '0 auto' }}>
+                <button className="btn-action primary" onClick={handleSave}>
+                    Save Daily Log
                 </button>
-            </div>
-
-            <div className="disclaimer">
-                <AlertTriangle size={14} style={{ marginRight: 4, verticalAlign: -2 }} /> This app scores risk signals & exposure likelihood — it does not measure your actual hormone levels.
-                Evidence quality varies by factor. See breakdowns for confidence levels.
             </div>
         </div>
     );

@@ -1,17 +1,33 @@
-import React from 'react';
-import { getProductScore, FREQUENCY_OPTIONS } from '../scoring/edcScoring';
+import React, { useState } from 'react';
+import { getProductAssessment, FREQUENCY_OPTIONS } from '../scoring/edcScoring';
+import { ShieldAlert, ShieldCheck, Shield, HelpCircle, Activity, Info, Plus, Trash2 } from 'lucide-react';
 
-export default function ProductCard({ product, onAdd, onRemove, showDetails, expanded, frequency = 'daily' }) {
-    // Normalize ingredient field for scoring (API products use ingredients_text or ingredients)
+export default function ProductCard({ product, onAdd, onRemove, showDetails, expanded, initialFrequency = 'daily' }) {
+    const [selectedFreq, setSelectedFreq] = useState(initialFrequency);
+
     const scoringProduct = {
         ...product,
         ingredients: product.ingredients || product.ingredients_text || '',
     };
-    const { score, matches, foodExplanations } = getProductScore(scoringProduct, frequency);
 
-    const freqOption = FREQUENCY_OPTIONS.find(f => f.value === frequency);
+    // We pass the local state frequency so it updates live within the card
+    const assessment = getProductAssessment(scoringProduct, selectedFreq);
+    const { signalLevel, confidence, chemicalSignals, foodSignals, topDrivers, usageContext } = assessment;
 
-    const scoreBadgeClass = score >= 80 ? 'good' : score >= 50 ? 'ok' : 'bad';
+    // Badge styling based on signal
+    let badgeClass = 'signal-unclear';
+    let BadgeIcon = HelpCircle;
+    if (signalLevel === 'Low Signal') {
+        badgeClass = 'signal-low';
+        BadgeIcon = ShieldCheck;
+    } else if (signalLevel === 'Moderate Signal') {
+        badgeClass = 'signal-moderate';
+        BadgeIcon = Shield;
+    } else if (signalLevel === 'Elevated Signal') {
+        badgeClass = 'signal-elevated';
+        BadgeIcon = ShieldAlert;
+    }
+
     const categoryLabels = {
         'personal-care': 'Personal Care',
         'household': 'Household',
@@ -20,149 +36,153 @@ export default function ProductCard({ product, onAdd, onRemove, showDetails, exp
         'baby-care': 'Baby Care',
     };
 
-    const ingredientText = product.ingredients || product.ingredients_text || '';
+    const handleAddClick = (e) => {
+        e.stopPropagation();
+        onAdd({ ...product, frequency: selectedFreq });
+    };
+
+    const handleRemoveClick = (e) => {
+        e.stopPropagation();
+        if (onRemove) onRemove();
+    };
 
     return (
-        <div className="product-card" onClick={showDetails}>
+        <div className={`product-card ${expanded ? 'expanded' : ''}`} onClick={showDetails}>
+
+            {/* --- Compact View --- */}
             <div className="product-header">
                 <div style={{ flex: 1, minWidth: 0 }}>
-                    <div className="product-name">{product.name || product.product_name || 'Unknown'}</div>
+                    <div className="product-name">{product.name || product.product_name || 'Unknown Item'}</div>
                     <div className="product-brand">{product.brand || product.brands || ''}</div>
                 </div>
-                <div className={`product-score-badge ${scoreBadgeClass}`}>
-                    {score}
+                <div className={`signal-badge ${badgeClass}`}>
+                    <BadgeIcon size={14} />
+                    <span>{signalLevel}</span>
                 </div>
             </div>
 
-            <div className="product-category">
-                {categoryLabels[product.category] || product.category || 'Unknown'}
-                {product.isLeaveOn && ' · Leave-on'}
-                {frequency !== 'daily' && freqOption && (
-                    <span className="frequency-label">{freqOption.label}</span>
-                )}
+            <div className="product-meta-row">
+                <span className="product-category">
+                    {categoryLabels[product.category] || product.category || 'Item'}
+                </span>
+                <span className="meta-dot">•</span>
+                <span className={`confidence-text conf-${confidence}`}>
+                    Confidence: {confidence}
+                </span>
             </div>
 
-            {/* NOVA group badge for food products */}
-            {product.nova_group && (
-                <div className="nova-badge" style={{ marginTop: 6 }}>
-                    <span className={`badge badge-nova nova-${product.nova_group}`}>
-                        NOVA {product.nova_group}
-                    </span>
-                    <span style={{ fontSize: 10, color: 'var(--text-muted)', marginLeft: 6 }}>
-                        {product.nova_group === 4 ? 'Ultra-processed' :
-                            product.nova_group === 3 ? 'Processed' :
-                                product.nova_group === 2 ? 'Processed ingredients' :
-                                    'Unprocessed'}
-                    </span>
+            {!expanded && topDrivers.length > 0 && (
+                <div className="top-drivers">
+                    <span className="drivers-label">Drivers:</span> {topDrivers.join(', ')}
                 </div>
             )}
 
-            {matches.length > 0 && (
-                <div className="product-impacts">
-                    {matches.map((m, i) => {
-                        const axes = Object.keys(m.impacts);
-                        return axes.map((axis, j) => (
-                            <span key={`${i}-${j}`} className={`impact-tag ${axis}`}>
-                                {axis} {m.impacts[axis]}
-                            </span>
-                        ));
-                    })}
-                </div>
+            {!expanded && onRemove && (
+                <button className="remove-btn-compact" onClick={handleRemoveClick}>
+                    <Trash2 size={14} /> Remove
+                </button>
             )}
 
+            {/* --- Expanded Detail View --- */}
             {expanded && (
-                <>
-                    {ingredientText && (
-                        <div className="product-ingredients">
-                            <strong>Ingredients:</strong> {ingredientText}
-                        </div>
-                    )}
+                <div className="product-details-drawer">
 
-                    {/* Additives for food products */}
-                    {product.additives_tags && product.additives_tags.length > 0 && (
-                        <div style={{ marginTop: 8 }}>
-                            <div className="card-title" style={{ fontSize: 11 }}>Additives ({product.additives_tags.length})</div>
-                            <div className="product-impacts">
-                                {product.additives_tags.slice(0, 8).map((a, i) => (
-                                    <span key={i} className="impact-tag additives">
-                                        {a.replace('en:', '')}
-                                    </span>
-                                ))}
-                                {product.additives_tags.length > 8 && (
-                                    <span className="impact-tag" style={{ opacity: 0.5 }}>
-                                        +{product.additives_tags.length - 8} more
-                                    </span>
-                                )}
-                            </div>
+                    {/* Why flagged */}
+                    <div className="detail-section">
+                        <div className="detail-heading">
+                            <Activity size={14} />
+                            <span>Why it was flagged</span>
                         </div>
-                    )}
 
-                    {matches.length > 0 && (
-                        <div style={{ marginTop: 12 }}>
-                            <div className="card-title" style={{ fontSize: 11 }}>Flagged Ingredients</div>
-                            <ul className="penalty-list">
-                                {matches.map((m, i) => (
-                                    <li key={i} className="penalty-item" style={{ animationDelay: `${i * 0.05}s` }}>
-                                        <span className="penalty-reason" style={{ flex: 2 }}>
-                                            <strong>{m.category}</strong>
-                                            <br />
-                                            <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>{m.mechanism}</span>
-                                        </span>
-                                        <span className="penalty-confidence">{m.confidence}</span>
+                        {chemicalSignals.length === 0 && foodSignals.length === 0 && signalLevel !== 'Unclear' && (
+                            <div className="detail-empty">No tracked signals found in ingredient data.</div>
+                        )}
+
+                        {signalLevel === 'Unclear' && (
+                            <div className="detail-empty">Not enough ingredient or food data to assess this item reliably.</div>
+                        )}
+
+                        {chemicalSignals.length > 0 && (
+                            <ul className="signal-list">
+                                {chemicalSignals.map((sig, i) => (
+                                    <li key={i} className="signal-item">
+                                        <div className="signal-item-header">
+                                            <strong>{sig.shortReason}</strong>
+                                            <span className={`evidence-badge ${sig.evidenceType}`}>{sig.evidenceType}</span>
+                                        </div>
+                                        <div className="signal-item-desc">{sig.detailReason}</div>
                                     </li>
                                 ))}
                             </ul>
-                        </div>
-                    )}
+                        )}
 
-                    {/* Food-specific impacts (NOVA, additives, nutriments) */}
-                    {foodExplanations && foodExplanations.length > 0 && (
-                        <div style={{ marginTop: 12 }}>
-                            <div className="card-title" style={{ fontSize: 11 }}>Food Analysis</div>
-                            <ul className="penalty-list">
-                                {foodExplanations.map((e, i) => {
-                                    return (
-                                        <li key={`food-${i}`} className="penalty-item" style={{ animationDelay: `${i * 0.05}s` }}>
-                                            <span className="penalty-reason" style={{ flex: 2 }}>
-                                                <strong>{e.reason}</strong>
-                                                <div className="product-impacts" style={{ marginTop: 4, marginBottom: 4 }}>
-                                                    {Object.entries(e.impacts).map(([axis, delta]) => (
-                                                        <span key={axis} className={`impact-tag ${axis}`}>
-                                                            {axis} {delta}
-                                                        </span>
-                                                    ))}
-                                                </div>
-                                                <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>{e.mechanism}</span>
-                                            </span>
-                                            <span className="penalty-confidence">{e.confidence}</span>
+                        {foodSignals.length > 0 && (
+                            <div style={{ marginTop: 8 }}>
+                                <div className="sub-heading">Dietary Factors</div>
+                                <ul className="signal-list">
+                                    {foodSignals.map((fs, i) => (
+                                        <li key={`fs-${i}`} className="signal-item">
+                                            <div className="signal-item-header">
+                                                <strong>{fs.reason}</strong>
+                                                <span className="evidence-badge food-tag">food data</span>
+                                            </div>
+                                            <div className="signal-item-desc">{fs.mechanism}</div>
                                         </li>
-                                    );
-                                })}
-                            </ul>
-                        </div>
-                    )}
+                                    ))}
+                                </ul>
+                            </div>
+                        )}
+                    </div>
 
-                    {/* Barcode display */}
-                    {product.barcode && (
-                        <div style={{ marginTop: 8, fontSize: 10, color: 'var(--text-muted)' }}>
-                            Barcode: {product.barcode}
+                    {/* Context & Actions */}
+                    <div className="detail-section">
+                        <div className="detail-heading">
+                            <Info size={14} />
+                            <span>Use Context</span>
                         </div>
-                    )}
-                </>
+
+                        <div className="context-row">
+                            <span className="context-label">Route:</span>
+                            <span className="context-value">{usageContext}</span>
+                        </div>
+
+                        {onAdd && (
+                            <div className="context-row" onClick={(e) => e.stopPropagation()}>
+                                <span className="context-label">Frequency:</span>
+                                <select
+                                    className="frequency-select"
+                                    value={selectedFreq}
+                                    onChange={(e) => setSelectedFreq(e.target.value)}
+                                >
+                                    {FREQUENCY_OPTIONS.map(opt => (
+                                        <option key={opt.value} value={opt.value}>{opt.label}</option>
+                                    ))}
+                                </select>
+                            </div>
+                        )}
+                    </div>
+
+                    {/* Actions */}
+                    <div className="detail-actions" onClick={(e) => e.stopPropagation()}>
+                        {onAdd && (
+                            <button className="btn-action primary" onClick={handleAddClick}>
+                                <Plus size={16} /> Log this item
+                            </button>
+                        )}
+                        {onRemove && (
+                            <button className="btn-action destructive" onClick={handleRemoveClick}>
+                                <Trash2 size={16} /> Remove from log
+                            </button>
+                        )}
+                    </div>
+
+                    {/* Disclaimer */}
+                    <div className="detail-disclaimer">
+                        Signals are estimate-based and reflect ingredient, processing, and exposure heuristics. This is not a medical diagnosis.
+                    </div>
+
+                </div>
             )}
-
-            <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
-                {onAdd && (
-                    <button className="btn btn-primary btn-sm" onClick={(e) => { e.stopPropagation(); onAdd(product); }}>
-                        + Add to Today
-                    </button>
-                )}
-                {onRemove && (
-                    <button className="btn btn-danger btn-sm" onClick={(e) => { e.stopPropagation(); onRemove(); }}>
-                        Remove
-                    </button>
-                )}
-            </div>
         </div>
     );
 }

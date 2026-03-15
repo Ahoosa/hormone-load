@@ -1,16 +1,8 @@
 /**
  * Hazard Rules Knowledge Base
  * 
- * ~30 rules mapping ingredient keywords to hormone-axis impacts.
- * Based on the research document's EDC section.
- * 
- * Each rule has:
- * - matchPatterns: regex patterns to match against ingredient text
- * - category: chemical class
- * - bucket: which hormone axis is primarily affected
- * - impacts: { axis: delta } pairs  
- * - confidence: 'high' | 'moderate' | 'low'
- * - mechanism: brief explanation
+ * Maps ingredient keywords to hormone-axis impacts.
+ * Reframed to focus on signals and drivers rather than medical diagnosis.
  */
 
 const hazardRules = [
@@ -18,10 +10,12 @@ const hazardRules = [
     {
         id: 'phthalate-fragrance',
         matchPatterns: [/fragrance/i, /parfum/i, /perfume/i],
-        category: 'Phthalates (fragrance proxy)',
-        impacts: { reproductive: -4 },
-        confidence: 'moderate',
-        mechanism: 'Anti-androgenic activity; altered steroidogenesis via PPAR pathways',
+        category: 'Fragrance',
+        impacts: { reproductive: -1 },
+        confidence: 'low',
+        evidenceType: 'proxy',
+        shortReason: 'Contains fragrance',
+        detailReason: 'Fragrance can sometimes indicate undisclosed compounds (like phthalates), but this is not a direct confirmation.',
         exposureNote: 'Common in personal care, cleaning products',
     },
     {
@@ -29,8 +23,10 @@ const hazardRules = [
         matchPatterns: [/DEHP/i, /di\s*\(2-ethylhexyl\)\s*phthalate/i, /diethylhexyl phthalate/i],
         category: 'Phthalates (DEHP)',
         impacts: { reproductive: -5, thyroid: -2 },
-        confidence: 'moderate',
-        mechanism: 'Anti-androgenic; semen quality effects; thyroid marker associations',
+        confidence: 'high',
+        evidenceType: 'direct',
+        shortReason: 'Contains DEHP phthalate',
+        detailReason: 'Direct match for DEHP, which has anti-androgenic and thyroid-related signals in studies.',
         exposureNote: 'Food contact, PVC products, medical devices',
     },
     {
@@ -38,8 +34,10 @@ const hazardRules = [
         matchPatterns: [/DBP/i, /dibutyl phthalate/i],
         category: 'Phthalates (DBP)',
         impacts: { reproductive: -4 },
-        confidence: 'moderate',
-        mechanism: 'Anti-androgenic activity',
+        confidence: 'high',
+        evidenceType: 'direct',
+        shortReason: 'Contains DBP phthalate',
+        detailReason: 'Direct match for DBP, which shows anti-androgenic signals.',
         exposureNote: 'Nail polish, adhesives, some personal care',
     },
     {
@@ -47,8 +45,10 @@ const hazardRules = [
         matchPatterns: [/DEP/i, /diethyl phthalate/i],
         category: 'Phthalates (DEP)',
         impacts: { reproductive: -3 },
-        confidence: 'low',
-        mechanism: 'Weaker anti-androgenic signals than DEHP/DBP',
+        confidence: 'moderate',
+        evidenceType: 'direct',
+        shortReason: 'Contains DEP phthalate',
+        detailReason: 'Direct match for DEP, which has weaker anti-androgenic signals than other phthalates.',
         exposureNote: 'Fragrance carrier in cosmetics',
     },
 
@@ -58,8 +58,10 @@ const hazardRules = [
         matchPatterns: [/\bBPA\b/i, /bisphenol\s*A/i],
         category: 'Bisphenols (BPA)',
         impacts: { reproductive: -3, thyroid: -3 },
-        confidence: 'moderate',
-        mechanism: 'ER agonism; receptor cross-talk; thyroid transport/receptor effects',
+        confidence: 'high',
+        evidenceType: 'direct',
+        shortReason: 'Contains BPA',
+        detailReason: 'Direct match for BPA, which has estrogen-receptor interactions and thyroid-related signals.',
         exposureNote: 'Food-contact plastics, can liners, thermal paper',
     },
     {
@@ -67,8 +69,10 @@ const hazardRules = [
         matchPatterns: [/\bBPS\b/i, /\bBPF\b/i, /bisphenol\s*S/i, /bisphenol\s*F/i],
         category: 'Bisphenols (BPS/BPF)',
         impacts: { reproductive: -2, thyroid: -2 },
-        confidence: 'low',
-        mechanism: 'Similar ER activity as BPA; marketed as "BPA-free" alternatives',
+        confidence: 'moderate',
+        evidenceType: 'direct',
+        shortReason: 'Contains BPA alternatives (BPS/BPF)',
+        detailReason: 'Direct match for BPS/BPF, which are marketed as BPA-free but show similar receptor activity.',
         exposureNote: '"BPA-free" products may still contain these analogs',
     },
 
@@ -78,26 +82,32 @@ const hazardRules = [
         matchPatterns: [/\bPFAS\b/i, /\bPFOS\b/i, /\bPFOA\b/i, /perfluoro/i, /polyfluoro/i],
         category: 'PFAS',
         impacts: { thyroid: -4, metabolic: -2 },
-        confidence: 'moderate',
-        mechanism: 'Persistent; protein binding; nuclear receptor effects; immune-metabolic pathways',
-        exposureNote: 'Nonstick cookware, stain-resistant fabrics, water contamination',
+        confidence: 'high',
+        evidenceType: 'direct',
+        shortReason: 'Contains PFAS compounds',
+        detailReason: 'Direct match for PFAS, persistent chemicals with immune and metabolic signals.',
+        exposureNote: 'Nonstick cookware, stain-resistant fabrics',
     },
     {
         id: 'pfas-nonstick',
         matchPatterns: [/nonstick/i, /non-stick/i, /teflon/i, /PTFE/i],
         category: 'PFAS (nonstick proxy)',
-        impacts: { thyroid: -3, metabolic: -1 },
+        impacts: { thyroid: -2 },
         confidence: 'low',
-        mechanism: 'PFAS-linked depending on era/formulation; degradation exposure',
+        evidenceType: 'proxy',
+        shortReason: 'Marketed as nonstick',
+        detailReason: 'This is a proxy term. Some nonstick products use PFAS, depending on formulation and age.',
         exposureNote: 'Cookware, bakeware — exposure varies by product age',
     },
     {
         id: 'pfas-stain-resistant',
         matchPatterns: [/stain.?resist/i, /water.?repell/i, /scotchgard/i],
         category: 'PFAS (stain-resistant proxy)',
-        impacts: { thyroid: -2 },
+        impacts: { thyroid: -1 },
         confidence: 'low',
-        mechanism: 'PFAS treatment common in textiles, furniture',
+        evidenceType: 'proxy',
+        shortReason: 'Marketed as stain or water resistant',
+        detailReason: 'This is a proxy term. Stain and water resistance can sometimes indicate PFAS treatments.',
         exposureNote: 'Furniture, textiles, outdoor gear',
     },
 
@@ -107,8 +117,10 @@ const hazardRules = [
         matchPatterns: [/propylparaben/i, /butylparaben/i, /isobutylparaben/i],
         category: 'Parabens (propyl/butyl)',
         impacts: { reproductive: -3 },
-        confidence: 'moderate',
-        mechanism: 'Weak ER agonism; longer-chain parabens have stronger estrogenic activity',
+        confidence: 'high',
+        evidenceType: 'direct',
+        shortReason: 'Contains long-chain parabens',
+        detailReason: 'Direct match for propyl- or butylparaben, which show estrogenic signals.',
         exposureNote: 'Leave-on lotions, cosmetics',
     },
     {
@@ -116,8 +128,10 @@ const hazardRules = [
         matchPatterns: [/methylparaben/i, /ethylparaben/i],
         category: 'Parabens (methyl/ethyl)',
         impacts: { reproductive: -1 },
-        confidence: 'low',
-        mechanism: 'Very weak ER agonism; rapid metabolism and excretion',
+        confidence: 'moderate',
+        evidenceType: 'direct',
+        shortReason: 'Contains short-chain parabens',
+        detailReason: 'Direct match for methyl/ethylparaben, which have very weak estrogenic signals and rapid metabolism.',
         exposureNote: 'Widely used preservative in cosmetics',
     },
 
@@ -125,11 +139,13 @@ const hazardRules = [
     {
         id: 'triclosan',
         matchPatterns: [/triclosan/i, /triclocarban/i],
-        category: 'Antimicrobials',
+        category: 'Antimicrobials (triclosan)',
         impacts: { thyroid: -3 },
-        confidence: 'low',
-        mechanism: 'Thyroid hormone transport/enzyme effects; microbial ecology disruption',
-        exposureNote: 'Some antibacterial soaps, toothpaste (regulations vary by region)',
+        confidence: 'high',
+        evidenceType: 'direct',
+        shortReason: 'Contains triclosan',
+        detailReason: 'Direct match for triclosan, an antimicrobial with thyroid pathway signals.',
+        exposureNote: 'Some antibacterial soaps, toothpaste (regulations vary)',
     },
 
     // --- UV Filters ---
@@ -138,8 +154,10 @@ const hazardRules = [
         matchPatterns: [/oxybenzone/i, /benzophenone-3/i],
         category: 'UV Filters (oxybenzone)',
         impacts: { reproductive: -2, thyroid: -2 },
-        confidence: 'low',
-        mechanism: 'Receptor interactions; estrogen/androgen/thyroid signals in some studies',
+        confidence: 'high',
+        evidenceType: 'direct',
+        shortReason: 'Contains oxybenzone',
+        detailReason: 'UV filter with hormone-related signals in some studies.',
         exposureNote: 'Sunscreens; high use patterns can raise biomarkers',
     },
     {
@@ -147,8 +165,10 @@ const hazardRules = [
         matchPatterns: [/octinoxate/i, /octyl methoxycinnamate/i, /ethylhexyl methoxycinnamate/i],
         category: 'UV Filters (octinoxate)',
         impacts: { reproductive: -1, thyroid: -1 },
-        confidence: 'low',
-        mechanism: 'Weak estrogenic activity in some experimental systems',
+        confidence: 'moderate',
+        evidenceType: 'direct',
+        shortReason: 'Contains octinoxate',
+        detailReason: 'UV filter with weak estrogenic activity in experimental systems.',
         exposureNote: 'Sunscreens, moisturizers with SPF',
     },
     {
@@ -157,7 +177,9 @@ const hazardRules = [
         category: 'UV Filters (homosalate)',
         impacts: { reproductive: -1 },
         confidence: 'low',
-        mechanism: 'Potential hormonal activity under review',
+        evidenceType: 'direct',
+        shortReason: 'Contains homosalate',
+        detailReason: 'UV filter with potential hormonal activity currently under review.',
         exposureNote: 'Sunscreens',
     },
 
@@ -165,10 +187,12 @@ const hazardRules = [
     {
         id: 'organochlorine',
         matchPatterns: [/organochlorine/i, /\bDDT\b/i, /\bDDE\b/i, /lindane/i, /chlordane/i],
-        category: 'Pesticides (organochlorine)',
+        category: 'Pesticides (legacy)',
         impacts: { reproductive: -3, thyroid: -2 },
-        confidence: 'moderate',
-        mechanism: 'Enzyme disruption; receptor effects; oxidative stress',
+        confidence: 'high',
+        evidenceType: 'direct',
+        shortReason: 'Contains organochlorines',
+        detailReason: 'Direct match for legacy pesticides with known receptor effects.',
         exposureNote: 'Legacy chemicals; persistent in environment',
     },
     {
@@ -177,19 +201,34 @@ const hazardRules = [
         category: 'Pesticides (glyphosate)',
         impacts: { reproductive: -1 },
         confidence: 'low',
-        mechanism: 'Debated; some endocrine signals in experimental studies',
+        evidenceType: 'direct',
+        shortReason: 'Contains glyphosate',
+        detailReason: 'Some endocrine signals observed in experimental studies, though debated.',
         exposureNote: 'Dietary residues; occupational exposure higher',
     },
 
     // --- Flame retardants ---
     {
         id: 'flame-retardant',
-        matchPatterns: [/\bPBDE\b/i, /flame.?retard/i, /polybrominated/i, /brominated/i],
+        matchPatterns: [/\bPBDE\b/i, /polybrominated/i, /brominated/i],
         category: 'Flame Retardants (PBDEs)',
         impacts: { thyroid: -4 },
-        confidence: 'moderate',
-        mechanism: 'Thyroid hormone transport and receptor interference',
+        confidence: 'high',
+        evidenceType: 'direct',
+        shortReason: 'Contains brominated flame retardants',
+        detailReason: 'Direct indications of PBDEs, which have thyroid hormone transport interference signals.',
         exposureNote: 'Indoor dust; furniture/foam; legacy exposures persist',
+    },
+    {
+        id: 'flame-retardant-proxy',
+        matchPatterns: [/flame.?retard/i],
+        category: 'Flame Retardants (proxy)',
+        impacts: { thyroid: -2 },
+        confidence: 'low',
+        evidenceType: 'proxy',
+        shortReason: 'Marketed as flame retardant',
+        detailReason: 'Proxy term for potential flame retardants. Not all modern retardants use PBDEs.',
+        exposureNote: 'Indoor dust; furniture/foam',
     },
 
     // --- PVC / Vinyl ---
@@ -197,9 +236,11 @@ const hazardRules = [
         id: 'pvc',
         matchPatterns: [/\bPVC\b/i, /\bvinyl\b/i, /polyvinyl chloride/i],
         category: 'PVC/Vinyl (phthalate proxy)',
-        impacts: { reproductive: -2 },
+        impacts: { reproductive: -1 },
         confidence: 'low',
-        mechanism: 'Often contains phthalate plasticizers',
+        evidenceType: 'proxy',
+        shortReason: 'Contains PVC or Vinyl',
+        detailReason: 'Proxy signal. Flexible vinyl often contains phthalate plasticizers, though not explicitly listed.',
         exposureNote: 'Shower curtains, food wrap, flooring',
     },
 
@@ -208,9 +249,11 @@ const hazardRules = [
         id: 'antibacterial-general',
         matchPatterns: [/antibacterial/i, /antimicrobial/i],
         category: 'Antibacterial products',
-        impacts: { thyroid: -2 },
+        impacts: { thyroid: -1 },
         confidence: 'low',
-        mechanism: 'May contain triclosan-like compounds; thyroid pathway effects',
+        evidenceType: 'proxy',
+        shortReason: 'Marketed as antibacterial',
+        detailReason: 'Proxy term. Some antibacterial soaps use triclosan-like compounds, depending on region and formulation.',
         exposureNote: 'Hand soaps, cleaning sprays',
     },
 
@@ -220,8 +263,10 @@ const hazardRules = [
         matchPatterns: [/formaldehyde/i, /DMDM hydantoin/i, /diazolidinyl urea/i, /imidazolidinyl urea/i, /quaternium-15/i],
         category: 'Formaldehyde releasers',
         impacts: { metabolic: -1 },
-        confidence: 'low',
-        mechanism: 'Irritant; some endocrine signals in high-exposure contexts',
+        confidence: 'moderate',
+        evidenceType: 'direct',
+        shortReason: 'Contains formaldehyde releasers',
+        detailReason: 'Direct match for preservatives that release formaldehyde; some endocrine signals in high exposure contexts.',
         exposureNote: 'Hair products, nail polish, some lotions',
     },
 
@@ -232,7 +277,9 @@ const hazardRules = [
         category: 'Surfactants (SLS/SLES)',
         impacts: {},
         confidence: 'low',
-        mechanism: 'Primarily irritant; minimal endocrine evidence but commonly flagged',
+        evidenceType: 'direct',
+        shortReason: 'Contains SLS or SLES',
+        detailReason: 'Primarily a skin irritant. Minimal endocrine evidence but commonly flagged by users.',
         exposureNote: 'Shampoos, body washes, toothpaste',
     },
 ];
