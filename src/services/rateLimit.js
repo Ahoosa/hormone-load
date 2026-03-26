@@ -17,6 +17,7 @@ function getState() {
     try { return JSON.parse(raw); } catch { return {}; }
 }
 
+// eslint-disable-next-line no-unused-vars
 function saveState(state) {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
 }

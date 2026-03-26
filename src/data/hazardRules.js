@@ -154,10 +154,10 @@ const hazardRules = [
         matchPatterns: [/oxybenzone/i, /benzophenone-3/i],
         category: 'UV Filters (oxybenzone)',
         impacts: { reproductive: -2, thyroid: -2 },
-        confidence: 'high',
+        confidence: 'moderate',
         evidenceType: 'direct',
         shortReason: 'Contains oxybenzone',
-        detailReason: 'UV filter with hormone-related signals in some studies.',
+        detailReason: 'UV filter with reproductive and thyroid signals in epidemiological studies (reduced testosterone, altered thyroid in pregnancy), but thyroid effects are inconsistent across controlled studies. No causal human evidence established.',
         exposureNote: 'Sunscreens; high use patterns can raise biomarkers',
     },
     {

@@ -45,8 +45,12 @@ const ADDITIVE_RULES = {
     // Artificial sweeteners → gut-hormone axis disruption
     // PDF: altered GLP-1, insulin responses, gut microbiome–hormone signaling
     'en:e950': { impacts: { metabolic: -2 }, name: 'Acesulfame K', mechanism: 'Altered insulin/GLP-1 response; gut microbiome effects' },
-    'en:e951': { impacts: { metabolic: -2 }, name: 'Aspartame', mechanism: 'Debated insulin response; gut-hormone signaling effects' },
-    'en:e955': { impacts: { metabolic: -2 }, name: 'Sucralose', mechanism: 'Altered gut microbiome; insulin sensitivity signals' },
+    // 2025 meta-analysis (100 experiments): 'very low' evidence of glucose/insulin effects.
+    // Cell 2022 RCT: no significant insulin or GLP-1 changes with aspartame.
+    'en:e951': { impacts: { metabolic: -1 }, name: 'Aspartame', mechanism: 'Very limited evidence of metabolic effect; 2025 meta-analysis found few effects on glucose/insulin vs placebo' },
+    // 2022 Cell RCT: glycemic impairment in NNS-naive subjects. 2025 clinical trial: reduced insulin
+    // sensitivity via gut microbiome. Effect is population/dose-dependent (mainly NNS-naive, 50-200mg/day).
+    'en:e955': { impacts: { metabolic: -2 }, name: 'Sucralose', mechanism: 'Glycemic impairment primarily observed in NNS-naive individuals; cumulative dose-dependent insulin sensitivity reduction via gut microbiome changes' },
     'en:e960': { impacts: { metabolic: -1 }, name: 'Steviol glycosides', mechanism: 'Limited evidence of metabolic disruption' },
     'en:e954': { impacts: { metabolic: -2 }, name: 'Saccharin', mechanism: 'Glucose intolerance via gut microbiome changes' },
 
@@ -57,16 +61,20 @@ const ADDITIVE_RULES = {
     'en:e471': { impacts: { metabolic: -1 }, name: 'Mono/diglycerides of fatty acids', mechanism: 'Common emulsifier; limited direct endocrine evidence' },
 
     // Artificial colors → some endocrine signals in experimental studies
-    'en:e110': { impacts: { reproductive: -1 }, name: 'Sunset Yellow', mechanism: 'Some experimental endocrine signals (debated)' },
-    'en:e129': { impacts: { reproductive: -1 }, name: 'Allura Red', mechanism: 'Experimental endocrine signals; behavioral effects' },
-    'en:e102': { impacts: { reproductive: -1 }, name: 'Tartrazine', mechanism: 'Some experimental anti-androgenic signals' },
+    // Azo dyes — EPA/BfR 2023 systematic evidence map: genotoxicity + gut microbiome disruption,
+    // NOT reproductive. Gut azoreduction pathway is the defensible mechanism.
+    'en:e110': { impacts: { metabolic: -1 }, name: 'Sunset Yellow', mechanism: 'Gut microbiome disruption via azoreduction; oxidative stress' },
+    'en:e129': { impacts: { metabolic: -1 }, name: 'Allura Red', mechanism: 'Gut azoreduction products; oxidative stress and microbiome disruption' },
+    'en:e102': { impacts: { metabolic: -1 }, name: 'Tartrazine', mechanism: 'Gut azoreduction and oxidative stress; no human reproductive evidence' },
     'en:e133': { impacts: {}, name: 'Brilliant Blue', mechanism: 'Minimal endocrine evidence' },
 
     // Preservatives with endocrine signals
     'en:e250': { impacts: { metabolic: -1 }, name: 'Sodium nitrite', mechanism: 'Nitrosamine formation risk; oxidative stress' },
     'en:e251': { impacts: { metabolic: -1 }, name: 'Sodium nitrate', mechanism: 'Converted to nitrite; similar nitrosamine risk' },
     'en:e320': { impacts: { reproductive: -1, metabolic: -1 }, name: 'BHA', mechanism: 'Weak estrogenic activity in some models; potential endocrine disruptor' },
-    'en:e321': { impacts: { reproductive: -1 }, name: 'BHT', mechanism: 'Weak estrogenic activity; debated at dietary levels' },
+    // BHT — SAGCS/NAM 2022: 'not endocrine active' for estrogen, androgen, or steroidogenesis.
+    // No estrogenic effect in in-vitro luciferase assay. Removing reproductive impact.
+    'en:e321': { impacts: {}, name: 'BHT', mechanism: 'SAGCS/NAM assessment: not endocrine active; negligible hormonal effect at dietary levels' },
 
     // MSG → debated but included at low confidence
     'en:e621': { impacts: { metabolic: -1 }, name: 'Monosodium glutamate', mechanism: 'High-dose studies show hypothalamic effects; dietary relevance debated' },

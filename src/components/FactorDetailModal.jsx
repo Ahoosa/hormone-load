@@ -1,6 +1,6 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
-import { X, ShieldCheck, ArrowRight, Sparkles } from 'lucide-react';
+import { X, Sparkles } from 'lucide-react';
 
 const AXIS_LABELS = {
     metabolic: { label: 'Metabolic', color: 'var(--metabolic-start)' },
@@ -9,11 +9,7 @@ const AXIS_LABELS = {
     thyroid: { label: 'Thyroid', color: 'var(--thyroid-start, #06b6d4)' },
 };
 
-const PLACEHOLDER_ALTERNATIVES = [
-    { name: 'Cleaner alternative found', brand: 'Brand A', signal: 'Low Signal' },
-    { name: 'Minimal processing option', brand: 'Brand B', signal: 'Low Signal' },
-    { name: 'Organic alternative', brand: 'Brand C', signal: 'Low Signal' },
-];
+
 
 export default function FactorDetailModal({ signal, signalType, productCategory, onClose }) {
     if (!signal) return null;
