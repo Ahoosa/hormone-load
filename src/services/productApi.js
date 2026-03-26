@@ -12,49 +12,59 @@
 import { consumeToken } from './rateLimit';
 import { getCached, setCache } from './productCache';
 
-const _USER_AGENT = 'HormoneLoad/1.0 (hormone-load-app@users.local)'; // eslint-disable-line no-unused-vars
+const REQ_CONTACT = process.env.REACT_APP_USER_AGENT_CONTACT || 'hormone-load-app@users.local'; // eslint-disable-line no-unused-vars
 
-const OFF_BASE = 'https://world.openfoodfacts.org';
-const OBF_BASE = 'https://world.openbeautyfacts.org';
+// In development, requests are proxied through CRA dev server (see setupProxy.js)
+// In production, use the direct URLs
+const IS_DEV = process.env.NODE_ENV === 'development';
+const OFF_BASE = IS_DEV ? '/off-api' : (process.env.REACT_APP_OFF_BASE || 'https://world.openfoodfacts.org');
+const OFF_SEARCH_BASE = IS_DEV ? '/off-search' : 'https://search.openfoodfacts.org';
+const OBF_BASE = IS_DEV ? '/obf-api' : (process.env.REACT_APP_OBF_BASE || 'https://world.openbeautyfacts.org');
 
 const PRODUCT_FIELDS = [
     'code', 'product_name', 'brands', 'categories_tags',
     'ingredients_text', 'ingredients', 'nutriments',
     'allergens_tags', 'additives_tags', 'nova_group',
-    'nutrition_grades', 'images',
-].join(',');
+    'nutrition_grades', 'images', 'image_front_url'
+];
 
-const SEARCH_FIELDS = [
-    'code', 'product_name', 'brands', 'categories_tags',
-    'ingredients_text', 'nova_group', 'additives_tags', 'images',
-].join(',');
 
-/**
- * Custom fetch wrapper.
- * 
- * NOTE: We do NOT send custom headers (User-Agent, X-User-Agent) because
- * browsers trigger a CORS preflight that OFF/OBF don't support.
- * When a backend proxy is added, the User-Agent can be set server-side.
- * The USER_AGENT const is kept for future proxy use.
- */
-async function apiFetch(url) {
-    const response = await fetch(url);
+async function apiFetch(url, retries = 3) {
+    for (let attempt = 0; attempt <= retries; attempt++) {
+        try {
+            const response = await fetch(url);
 
-    if (!response.ok) {
-        throw new Error(`API error: ${response.status} ${response.statusText}`);
+            if ((response.status === 503 || response.status === 500) && attempt < retries) {
+                // Server error — wait longer each time
+                await new Promise(r => setTimeout(r, 2000 * (attempt + 1)));
+                continue;
+            }
+
+            if (!response.ok) {
+                throw new Error(`API error: ${response.status} ${response.statusText}`);
+            }
+
+            return response.json();
+        } catch (e) {
+            if (attempt < retries && e.message.includes('Failed to fetch')) {
+                await new Promise(r => setTimeout(r, 2000 * (attempt + 1)));
+                continue;
+            }
+            throw e;
+        }
     }
-
-    return response.json();
 }
 
 /**
  * Normalize an OFF/OBF product response into our app's shape.
  */
 function normalizeProduct(raw, source) {
-    const p = raw.product || raw;
+    const p = raw.product || raw || {};
+    if (!p.code) console.log('[ProductAPI] Normalizing product with no code:', p);
 
     // Infer leave-on vs rinse-off from categories
-    const categories = (p.categories_tags || []).map(c => c.toLowerCase());
+    const rawCats = p.categories_tags || [];
+    const categories = Array.isArray(rawCats) ? rawCats.map(c => String(c).toLowerCase()) : [];
     const isLeaveOn = inferLeaveOn(categories, source);
 
     // Get best image URL
@@ -85,6 +95,18 @@ function inferCategory(categories, source) {
     if (source === 'obf') return 'personal-care';
 
     const catStr = categories.join(' ');
+
+    // Detect personal care products even when indexed in OFF
+    const personalCareKeywords = [
+        'cream', 'lotion', 'shampoo', 'soap', 'deodorant', 'sunscreen',
+        'cosmetic', 'beauty', 'body-care', 'skin-care', 'hair-care',
+        'hygiene', 'perfume', 'moisturiz', 'conditioner', 'toothpaste',
+        'shower', 'body-wash', 'face-wash', 'lip-balm', 'mascara',
+        'make-up', 'makeup', 'nail', 'aftershave', 'antiperspirant',
+        'personal-care', 'skin', 'non-food', 'non-alimentaire',
+    ];
+    if (personalCareKeywords.some(k => catStr.includes(k))) return 'personal-care';
+
     if (catStr.includes('baby') || catStr.includes('infant')) return 'baby-care';
     if (catStr.includes('clean') || catStr.includes('detergent') || catStr.includes('household'))
         return 'household';
@@ -134,7 +156,8 @@ export async function fetchByBarcode(barcode) {
 
     // 3) Try OFF
     try {
-        const url = `${OFF_BASE}/api/v2/product/${cleanBarcode}.json?fields=${PRODUCT_FIELDS}`;
+        const fields = PRODUCT_FIELDS.join(',');
+        const url = `${OFF_BASE}/api/v2/product/${cleanBarcode}.json?fields=${fields}`;
         const data = await apiFetch(url);
 
         if (data.status === 1 && data.product) {
@@ -158,7 +181,8 @@ export async function fetchByBarcode(barcode) {
     }
 
     try {
-        const url = `${OBF_BASE}/api/v2/product/${cleanBarcode}.json?fields=${PRODUCT_FIELDS}`;
+        const fields = PRODUCT_FIELDS.join(',');
+        const url = `${OBF_BASE}/api/v2/product/${cleanBarcode}.json?fields=${fields}`;
         const data = await apiFetch(url);
 
         if (data.status === 1 && data.product) {
@@ -179,42 +203,36 @@ export async function fetchByBarcode(barcode) {
  * Respects 10 req/min limit. Do NOT call this on every keystroke.
  * 
  * @param {string} query
+ * @param {number} page
  * @param {number} pageSize
- * @returns {Promise<{products: object[], error: string|null}>}
+ * @returns {Promise<{products: object[], error: string|null, total: number}>}
  */
-export async function searchProducts(query, pageSize = 10) {
+export async function searchProducts(query, page = 1, pageSize = 10) {
     const trimmed = query.trim();
-    if (trimmed.length < 2) {
-        return { products: [], error: null };
-    }
+    if (trimmed.length < 2) return { products: [], error: null };
 
-    // Rate limit check
     const rateCheck = consumeToken('search');
     if (!rateCheck.allowed) {
-        return {
-            products: [],
-            error: `Search rate limited. Try again in ${Math.ceil(rateCheck.retryAfterMs / 1000)}s.`,
-        };
+        return { products: [], error: `Search rate limited. Try again in ${Math.ceil(rateCheck.retryAfterMs / 1000)}s.` };
     }
 
     try {
         const encoded = encodeURIComponent(trimmed);
-        const url = `${OFF_BASE}/cgi/search.pl?search_terms=${encoded}&search_simple=1&action=process&json=1&page_size=${pageSize}&fields=${SEARCH_FIELDS}`;
+        // Use modern Elasticsearch search API (proxied, bypasses legacy search.pl entirely)
+        const url = `${OFF_SEARCH_BASE}/search?q=${encoded}&page_size=${pageSize}&page=${page}`;
         const data = await apiFetch(url);
 
-        if (data.products && data.products.length > 0) {
-            const normalized = data.products
-                .filter(p => p.product_name) // skip empty entries
+        // Elasticsearch API returns 'hits' instead of 'products'
+        if (data.hits && data.hits.length > 0) {
+            const normalized = data.hits
+                .filter(p => p.product_name)
                 .map(p => normalizeProduct({ product: p }, 'off'));
 
-            // Cache each result
             for (const prod of normalized) {
-                if (prod.barcode) {
-                    setCache('off', prod.barcode, prod);
-                }
+                if (prod.barcode) setCache('off', prod.barcode, prod);
             }
 
-            return { products: normalized, error: null };
+            return { products: normalized, total: data.count || normalized.length, error: null };
         }
 
         return { products: [], error: null };
@@ -226,25 +244,25 @@ export async function searchProducts(query, pageSize = 10) {
 
 /**
  * Search OBF for cosmetics by text query.
+ * 
+ * @param {string} query
+ * @param {number} page
+ * @param {number} pageSize
  */
-export async function searchBeautyProducts(query, pageSize = 10) {
+export async function searchBeautyProducts(query, page = 1, pageSize = 10) {
     const trimmed = query.trim();
-    if (trimmed.length < 2) {
-        return { products: [], error: null };
-    }
+    if (trimmed.length < 2) return { products: [], error: null };
 
     const rateCheck = consumeToken('search');
     if (!rateCheck.allowed) {
-        return {
-            products: [],
-            error: `Search rate limited. Try again in ${Math.ceil(rateCheck.retryAfterMs / 1000)}s.`,
-        };
+        return { products: [], error: `Search rate limited. Try again in ${Math.ceil(rateCheck.retryAfterMs / 1000)}s.` };
     }
 
     try {
         const encoded = encodeURIComponent(trimmed);
-        const url = `${OBF_BASE}/cgi/search.pl?search_terms=${encoded}&search_simple=1&action=process&json=1&page_size=${pageSize}&fields=${SEARCH_FIELDS}`;
-        const data = await apiFetch(url);
+        // No &fields= param — keeps the query lightweight to avoid 503s
+        const url = `${OBF_BASE}/cgi/search.pl?search_terms=${encoded}&search_simple=1&action=process&json=1&page_size=${pageSize}&page=${page}`;
+        const data = await apiFetch(url, 1); // Only 1 retry — OBF server is unreliable
 
         if (data.products && data.products.length > 0) {
             const normalized = data.products
@@ -252,12 +270,10 @@ export async function searchBeautyProducts(query, pageSize = 10) {
                 .map(p => normalizeProduct({ product: p }, 'obf'));
 
             for (const prod of normalized) {
-                if (prod.barcode) {
-                    setCache('obf', prod.barcode, prod);
-                }
+                if (prod.barcode) setCache('obf', prod.barcode, prod);
             }
 
-            return { products: normalized, error: null };
+            return { products: normalized, total: data.count || normalized.length, error: null };
         }
 
         return { products: [], error: null };

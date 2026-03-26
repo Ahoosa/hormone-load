@@ -174,8 +174,8 @@ export function computeDailyOverview(productEvents, profile = {}) {
         }
         internalChemicalPenalty += productChemicalPenalty;
 
-        // Food
-        if (product.nova_group || product.additives_tags || product.nutriments) {
+        // Food-specific impact — only for actual food products
+        if (product.category === 'food' && (product.nova_group || product.additives_tags || product.nutriments)) {
             const foodResult = computeFoodImpacts(product);
             let productFoodPenalty = 0;
 
@@ -242,6 +242,8 @@ export function getProductAssessment(product, frequency = 'daily') {
             confidence: 'low',
             chemicalSignals: [],
             foodSignals: [],
+            topDrivers: [],
+            usageContext: (product.category === 'food' || product.category === 'food-packaging' || product.source === 'off') ? 'food' : 'unknown',
             totalInternalPenalty: 0,
             hasOptions: false,
             frequency,
@@ -273,7 +275,7 @@ export function getProductAssessment(product, frequency = 'daily') {
     // Food-specific impact (NOVA, additives, nutriments)
     let foodPenalty = 0;
     let foodExplanations = [];
-    if (product.nova_group || product.additives_tags || product.nutriments) {
+    if (product.category === 'food' && (product.nova_group || product.additives_tags || product.nutriments)) {
         const foodResult = computeFoodImpacts(product);
         for (const delta of Object.values(foodResult.impacts)) {
             foodPenalty += Math.abs(delta);
@@ -307,7 +309,7 @@ export function getProductAssessment(product, frequency = 'daily') {
         foodSignals: foodExplanations,
         topDrivers: topDrivers.slice(0, 3),
         totalInternalPenalty,
-        usageContext: isLeaveOn === undefined ? (product.category === 'food' ? 'food' : 'unknown') : (isLeaveOn ? 'leave-on' : 'rinse-off'),
+        usageContext: (product.category === 'food' || product.category === 'food-packaging' || product.source === 'off') ? 'food' : (isLeaveOn ? 'leave-on' : 'rinse-off'),
         frequency
     };
 }

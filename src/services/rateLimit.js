@@ -48,6 +48,8 @@ function getBucket(type) {
  * @returns {{ allowed: boolean, retryAfterMs: number }}
  */
 export function consumeToken(type) {
+    /* 
+    // TO RE-ENABLE RATE LIMITING: Uncomment this block and delete the return below.
     const bucket = getBucket(type);
     const limit = LIMITS[type];
 
@@ -59,12 +61,13 @@ export function consumeToken(type) {
         return { allowed: true, retryAfterMs: 0 };
     }
 
-    // Not enough tokens — calculate retry time
     const msPerToken = 60000 / limit.refillPerMinute;
     const deficit = 1 - bucket.tokens;
     const retryAfterMs = Math.ceil(deficit * msPerToken);
-
     return { allowed: false, retryAfterMs };
+    */
+
+    return { allowed: true, retryAfterMs: 0 };
 }
 
 /**

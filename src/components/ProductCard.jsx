@@ -1,9 +1,18 @@
 import React, { useState } from 'react';
 import { getProductAssessment, FREQUENCY_OPTIONS } from '../scoring/edcScoring';
 import { ShieldAlert, ShieldCheck, Shield, HelpCircle, Activity, Info, Plus, Trash2 } from 'lucide-react';
+import FactorDetailModal from './FactorDetailModal';
 
 export default function ProductCard({ product, onAdd, onRemove, showDetails, expanded, initialFrequency = 'daily' }) {
     const [selectedFreq, setSelectedFreq] = useState(initialFrequency);
+    const [selectedSignal, setSelectedSignal] = useState(null);
+    const [selectedSignalType, setSelectedSignalType] = useState(null);
+
+    const handleSignalClick = (signal, type) => (e) => {
+        e.stopPropagation();
+        setSelectedSignal(signal);
+        setSelectedSignalType(type);
+    };
 
     const scoringProduct = {
         ...product,
@@ -65,8 +74,9 @@ export default function ProductCard({ product, onAdd, onRemove, showDetails, exp
                 <span className="product-category">
                     {categoryLabels[product.category] || product.category || 'Item'}
                 </span>
-                <span className="meta-dot">•</span>
-                <span className={`confidence-text conf-${confidence}`}>
+            </div>
+            <div className="product-meta-row" style={{ marginTop: 2 }}>
+                <span className={`confidence-text conf-${confidence}`} style={{ fontSize: 11 }}>
                     Confidence: {confidence}
                 </span>
             </div>
@@ -105,7 +115,7 @@ export default function ProductCard({ product, onAdd, onRemove, showDetails, exp
                         {chemicalSignals.length > 0 && (
                             <ul className="signal-list">
                                 {chemicalSignals.map((sig, i) => (
-                                    <li key={i} className="signal-item">
+                                    <li key={i} className="signal-item clickable" onClick={handleSignalClick(sig, 'chemical')}>
                                         <div className="signal-item-header">
                                             <strong>{sig.shortReason}</strong>
                                             <span className={`evidence-badge ${sig.evidenceType}`}>{sig.evidenceType}</span>
@@ -121,7 +131,7 @@ export default function ProductCard({ product, onAdd, onRemove, showDetails, exp
                                 <div className="sub-heading">Dietary Factors</div>
                                 <ul className="signal-list">
                                     {foodSignals.map((fs, i) => (
-                                        <li key={`fs-${i}`} className="signal-item">
+                                        <li key={`fs-${i}`} className="signal-item clickable" onClick={handleSignalClick(fs, 'food')}>
                                             <div className="signal-item-header">
                                                 <strong>{fs.reason}</strong>
                                                 <span className="evidence-badge food-tag">food data</span>
@@ -182,6 +192,15 @@ export default function ProductCard({ product, onAdd, onRemove, showDetails, exp
                     </div>
 
                 </div>
+            )}
+
+            {selectedSignal && (
+                <FactorDetailModal
+                    signal={selectedSignal}
+                    signalType={selectedSignalType}
+                    productCategory={product.category}
+                    onClose={() => { setSelectedSignal(null); setSelectedSignalType(null); }}
+                />
             )}
         </div>
     );

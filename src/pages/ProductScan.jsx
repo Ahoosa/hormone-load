@@ -1,11 +1,11 @@
-import React, { useState, useMemo, useCallback, useRef } from 'react';
+import React, { useState, useCallback, useRef } from 'react';
 import ProductCard from '../components/ProductCard';
 import BarcodeScanner from '../components/BarcodeScanner';
-import productDatabase from '../data/productDatabase';
 import { addProductEvent, getProductEvents, removeProductEvent, savePendingProduct } from '../utils/storage';
 import { getToday } from '../utils/dateUtils';
 import { fetchByBarcode, searchProducts, searchBeautyProducts } from '../services/productApi';
-import { Camera, Search, AlertTriangle, X } from 'lucide-react';
+import { logMissingProduct } from '../services/loggingService';
+import { Camera, Search, AlertTriangle, X, Send } from 'lucide-react';
 
 export default function ProductScan() {
     const today = getToday();
@@ -24,19 +24,14 @@ export default function ProductScan() {
     const [apiResults, setApiResults] = useState([]);
     const [apiLoading, setApiLoading] = useState(false);
     const [apiError, setApiError] = useState(null);
+    const [currentPage, setCurrentPage] = useState(1);
+    const [hasMore, setHasMore] = useState(false);
     const searchTimerRef = useRef(null);
 
     // Submit form
     const [submitForm, setSubmitForm] = useState({ name: '', brand: '', ingredients: '', category: 'personal-care' });
 
-    const filtered = useMemo(() => {
-        if (!search.trim()) return [];
-        return productDatabase.filter(p => {
-            return p.name.toLowerCase().includes(search.toLowerCase()) ||
-                p.brand.toLowerCase().includes(search.toLowerCase()) ||
-                p.ingredients.toLowerCase().includes(search.toLowerCase());
-        }).slice(0, 20);
-    }, [search]);
+
 
     const handleBarcodeLookup = useCallback(async (code) => {
         const target = (code || barcode).trim();
@@ -61,26 +56,65 @@ export default function ProductScan() {
         setApiError(null);
         setBarcodeResult(null);
         setShowSubmitForm(false);
+        setCurrentPage(1);
+        setHasMore(false);
 
         if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
 
         if (value.trim().length >= 3) {
             searchTimerRef.current = setTimeout(async () => {
                 setApiLoading(true);
+                // Run in parallel — proxy handles CORS, and OBF failure won't block OFF results
                 const [foodRes, beautyRes] = await Promise.all([
-                    searchProducts(value, 5),
-                    searchBeautyProducts(value, 5),
+                    searchProducts(value, 1, 10),
+                    searchBeautyProducts(value, 1, 10),
                 ]);
                 setApiLoading(false);
                 const combined = [...(foodRes.products || []), ...(beautyRes.products || [])];
                 setApiResults(combined);
-                if (foodRes.error) setApiError(foodRes.error);
-                else if (beautyRes.error) setApiError(beautyRes.error);
-            }, 500);
+                
+                const total = (foodRes.total || 0) + (beautyRes.total || 0);
+                setHasMore(total > combined.length);
+
+                // Only show error UI if we got zero results AND there was a hard failure
+                if (combined.length === 0) {
+                    if (foodRes.error) setApiError(foodRes.error);
+                    else if (beautyRes.error) setApiError(beautyRes.error);
+                } else {
+                    if (foodRes.error) console.warn('OFF partial failure:', foodRes.error);
+                    if (beautyRes.error) console.warn('OBF partial failure:', beautyRes.error);
+                }
+            }, 800);
         } else {
             setApiResults([]);
         }
     }, []);
+    const handleLoadMore = async () => {
+        if (apiLoading || !hasMore) return;
+        
+        const nextPage = currentPage + 1;
+        setApiLoading(true);
+        
+        try {
+            // Sequential to reduce server load (same as initial search)
+            const foodRes = await searchProducts(search, nextPage, 10);
+            const beautyRes = await searchBeautyProducts(search, nextPage, 10);
+            
+            const nextResults = [...(foodRes.products || []), ...(beautyRes.products || [])];
+            setApiResults(prev => [...prev, ...nextResults]);
+            setCurrentPage(nextPage);
+            
+            // No more results if page came back empty
+            if (nextResults.length === 0) {
+                setHasMore(false);
+            }
+        } catch (e) {
+            setApiError('Failed to load more results.');
+        } finally {
+            setApiLoading(false);
+        }
+    };
+
 
     const handleAdd = (product) => {
         const adapted = {
@@ -106,14 +140,19 @@ export default function ProductScan() {
 
     const handleSubmit = () => {
         if (!submitForm.name.trim()) return;
-        const product = savePendingProduct({
+        const productData = {
             barcode: barcode.trim(),
             name: submitForm.name.trim(),
             brand: submitForm.brand.trim(),
             ingredients: submitForm.ingredients.trim(),
             category: submitForm.category,
             image_url: null,
-        });
+        };
+        const product = savePendingProduct(productData);
+        
+        // Log to external service
+        logMissingProduct(productData);
+
         setBarcodeResult({ product, source: 'user', fromCache: false, error: null });
         setShowSubmitForm(false);
     };
@@ -132,7 +171,7 @@ export default function ProductScan() {
         setBarcode('');
     };
 
-    const isShowingResults = barcodeResult || showSubmitForm || apiResults.length > 0 || filtered.length > 0 || barcodeLoading || apiLoading;
+    const isShowingResults = barcodeResult || showSubmitForm || apiResults.length > 0 || barcodeLoading || apiLoading;
 
     return (
         <div className="scan-page">
@@ -263,24 +302,28 @@ export default function ProductScan() {
                                 showDetails={() => setExpandedProduct(expandedProduct === (product.id || i) ? null : (product.id || i))}
                             />
                         ))}
+                        {hasMore && (
+                            <button 
+                                className="btn-load-more" 
+                                onClick={handleLoadMore} 
+                                disabled={apiLoading}
+                                style={{ marginTop: 16, width: '100%' }}
+                            >
+                                {apiLoading ? 'Loading...' : 'Load more results'}
+                            </button>
+                        )}
                     </div>
                 )}
-
-                {filtered.length > 0 && apiResults.length === 0 && (
+                {apiResults.length === 0 && search.trim().length >= 3 && !apiLoading && !barcodeResult && !showSubmitForm && (
                     <div className="fade-in">
-                        <p className="scan-section-label">Local results</p>
-                        {filtered.map(product => (
-                            <ProductCard
-                                key={product.id}
-                                product={product}
-                                onAdd={handleAdd}
-                                expanded={expandedProduct === product.id}
-                                showDetails={() => setExpandedProduct(expandedProduct === product.id ? null : product.id)}
-                            />
-                        ))}
+                        <div className="not-found-mini">
+                            <p>No matches found for "{search}"</p>
+                            <button className="btn-text" onClick={() => logMissingProduct({ search_query: search, type: 'EMPTY_SEARCH' })}>
+                                <Send size={12} style={{ marginRight: 4 }} /> Report missing item
+                            </button>
+                        </div>
                     </div>
                 )}
-
                 {todayProducts.length > 0 && !isShowingResults && (
                     <div className="fade-in">
                         <p className="scan-section-label" style={{ marginTop: 32 }}>Recent checks</p>
