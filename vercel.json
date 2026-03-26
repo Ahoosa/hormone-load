@@ -1,0 +1,16 @@
+{
+  "rewrites": [
+    {
+      "source": "/off-api/:path*",
+      "destination": "https://world.openfoodfacts.org/:path*"
+    },
+    {
+      "source": "/off-search/:path*",
+      "destination": "https://search.openfoodfacts.org/:path*"
+    },
+    {
+      "source": "/obf-api/:path*",
+      "destination": "https://world.openbeautyfacts.org/:path*"
+    }
+  ]
+}

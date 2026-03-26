@@ -14,12 +14,12 @@ import { getCached, setCache } from './productCache';
 
 const REQ_CONTACT = process.env.REACT_APP_USER_AGENT_CONTACT || 'hormone-load-app@users.local'; // eslint-disable-line no-unused-vars
 
-// In development, requests are proxied through CRA dev server (see setupProxy.js)
-// In production, use the direct URLs
-const IS_DEV = process.env.NODE_ENV === 'development';
-const OFF_BASE = IS_DEV ? '/off-api' : (process.env.REACT_APP_OFF_BASE || 'https://world.openfoodfacts.org');
-const OFF_SEARCH_BASE = IS_DEV ? '/off-search' : 'https://search.openfoodfacts.org';
-const OBF_BASE = IS_DEV ? '/obf-api' : (process.env.REACT_APP_OBF_BASE || 'https://world.openbeautyfacts.org');
+// API requests are proxied to avoid CORS issues:
+// - Dev: CRA proxy (setupProxy.js)
+// - Production: Vercel rewrites (vercel.json)
+const OFF_BASE = '/off-api';
+const OFF_SEARCH_BASE = '/off-search';
+const OBF_BASE = '/obf-api';
 
 const PRODUCT_FIELDS = [
     'code', 'product_name', 'brands', 'categories_tags',
