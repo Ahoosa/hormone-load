@@ -49,7 +49,8 @@ export default function Dashboard() {
         BadgeIcon = ShieldAlert;
     }
 
-    const hasData = events.length > 0;
+    const hasBehaviors = dailyLog && (dailyLog.sleepGood !== undefined || dailyLog.stressHigh !== undefined || dailyLog.exercised !== undefined);
+    const hasData = events.length > 0 || hasBehaviors;
 
     // Normalize impacts for the horizontal bar width (arbitrary max for visual scale, e.g. 15 points = 100%)
     const maxBarValue = 15;
@@ -139,6 +140,27 @@ export default function Dashboard() {
                             Confidence: {confidenceSummary} (based on data completeness)
                         </div>
                     </div>
+
+                    {/* Daily Behaviors */}
+                    {hasBehaviors && (
+                        <div className="overview-section">
+                            <h2 className="overview-section-title">Daily Behaviors</h2>
+                            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                                {dailyLog.sleepGood === false && (
+                                    <div className="chip" style={{ backgroundColor: 'var(--bg-secondary)', color: 'var(--text-secondary)' }}>Poor Sleep</div>
+                                )}
+                                {dailyLog.stressHigh === true && (
+                                    <div className="chip" style={{ backgroundColor: 'var(--bg-secondary)', color: 'var(--text-secondary)' }}>High Stress</div>
+                                )}
+                                {dailyLog.exercised === true && (
+                                    <div className="chip" style={{ backgroundColor: 'rgba(16, 185, 129, 0.1)', color: '#10b981', border: 'none' }}>Exercise</div>
+                                )}
+                                {dailyLog.sleepGood === true && dailyLog.stressHigh === false && dailyLog.exercised === false && (
+                                    <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>No major behavioral impacts logged today.</div>
+                                )}
+                            </div>
+                        </div>
+                    )}
 
                     {/* Top Drivers */}
                     {overview.topDrivers && overview.topDrivers.length > 0 && (

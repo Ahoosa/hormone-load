@@ -164,7 +164,7 @@ export default function History() {
                         {new Date(selectedDate + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}
                     </h3>
 
-                    {selectedDayData ? (
+                    {(selectedDayData || selectedBehaviorData) ? (
                         <>
                             <div className="overview-hero" style={{ padding: 16, marginBottom: 16 }}>
                                 <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: 8 }}>
