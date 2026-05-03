@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { getProductAssessment, FREQUENCY_OPTIONS } from '../scoring/edcScoring';
-import { ShieldAlert, ShieldCheck, Shield, HelpCircle, Activity, Info, Plus, Trash2, ChevronDown, ChevronUp, AlertCircle, CheckCircle, Edit2, Sparkles } from 'lucide-react';
+import { ShieldAlert, ShieldCheck, Shield, HelpCircle, Activity, Info, Plus, Trash2, Sparkles } from 'lucide-react';
 import FactorDetailModal from './FactorDetailModal';
 
 export default function ProductCard({ product, onAdd, onRemove, showDetails, expanded, initialFrequency = 'daily', avoidSignal }) {

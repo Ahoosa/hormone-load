@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { saveProfile } from '../utils/storage';
-import { Dna } from 'lucide-react';
+
 
 export default function Onboarding({ onComplete }) {
     const [step, setStep] = useState(0);
