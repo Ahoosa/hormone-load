@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { ScanBarcode, ClipboardList, LayoutDashboard, CalendarDays } from 'lucide-react';
+import { ScanBarcode, LayoutDashboard, CalendarDays } from 'lucide-react';
 
 export default function Nav() {
     return (

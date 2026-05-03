@@ -1,6 +1,6 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
-import { X, Sparkles, AlertCircle, Info } from 'lucide-react';
+import { X, Sparkles, Info } from 'lucide-react';
 import { getProfile } from '../utils/storage';
 
 const CONFIDENCE_TEXT = {
