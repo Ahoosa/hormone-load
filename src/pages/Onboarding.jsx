@@ -40,18 +40,19 @@ export default function Onboarding({ onComplete }) {
             </p>
             <div className="goal-grid" style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 12, width: '100%', textAlign: 'left' }}>
                 {GOAL_OPTIONS.map(g => (
-                    <div
+                    <button
                         key={g.id}
+                        type="button"
                         className={`card clickable ${profile.goal === g.id ? 'active-goal' : ''}`}
                         onClick={() => setProfile(p => ({ ...p, goal: g.id }))}
-                        style={{ display: 'flex', alignItems: 'center', padding: '12px 16px', gap: 16, border: profile.goal === g.id ? '2px solid var(--accent)' : '1px solid var(--border-medium)' }}
+                        style={{ display: 'flex', alignItems: 'center', padding: '12px 16px', gap: 16, cursor: 'pointer', border: profile.goal === g.id ? '2px solid var(--accent)' : '1px solid var(--border-medium)', width: '100%', textAlign: 'left', background: profile.goal === g.id ? 'var(--bg-glass-hover)' : 'var(--bg-glass)' }}
                     >
                         <div style={{ fontSize: 24 }}>{g.icon}</div>
                         <div>
                             <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{g.label}</div>
                             <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 2 }}>{g.desc}</div>
                         </div>
-                    </div>
+                    </button>
                 ))}
             </div>
             <button
