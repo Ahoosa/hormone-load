@@ -28,6 +28,10 @@
   --repro-end: #e11d48;
   --repro-glow: rgba(244, 63, 94, 0.15);
 
+  --skin-start: #ec4899;
+  --skin-end: #be185d;
+  --skin-glow: rgba(236, 72, 153, 0.15);
+
   --thyroid-start: #14b8a6;
   --thyroid-end: #0d9488;
   --thyroid-glow: rgba(20, 184, 166, 0.15);
@@ -477,6 +481,10 @@ input[type="range"]::-webkit-slider-thumb {
   background: linear-gradient(90deg, var(--thyroid-start), var(--thyroid-end));
 }
 
+.axis-card.skin::before {
+  background: linear-gradient(90deg, var(--skin-start), var(--skin-end));
+}
+
 .axis-card.metabolic {
   box-shadow: 0 4px 20px var(--metabolic-glow);
 }
@@ -905,6 +913,7 @@ input[type="range"]::-webkit-slider-thumb {
 .calendar-cell {
   aspect-ratio: 1;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   border-radius: var(--radius-sm);
@@ -926,29 +935,18 @@ input[type="range"]::-webkit-slider-thumb {
   color: var(--text-primary);
 }
 
-.calendar-cell.has-score::after {
-  content: '';
-  position: absolute;
-  bottom: 4px;
+.calendar-cell.empty {
+  cursor: default;
+}
+
+/* --- calendar dot overrides --- */
+.calendar-dot {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-}
-
-.calendar-cell.score-good::after {
-  background: var(--score-good);
-}
-
-.calendar-cell.score-ok::after {
-  background: var(--score-ok);
-}
-
-.calendar-cell.score-bad::after {
-  background: var(--score-bad);
-}
-
-.calendar-cell.empty {
-  cursor: default;
+  position: absolute;
+  top: 6px;
+  right: 6px;
 }
 
 .calendar-nav {
@@ -2255,6 +2253,70 @@ textarea.text-input {
   color: var(--text-muted);
 }
 
+/* Grouped Driver Cards */
+.driver-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.driver-card {
+  background: #fff;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: 14px 16px;
+}
+
+.driver-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.driver-remove-btn {
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 2px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s ease;
+  flex-shrink: 0;
+}
+
+.driver-remove-btn:hover {
+  background: #fee2e2;
+  color: #ef4444;
+}
+
+.driver-card-name {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-bottom: 8px;
+}
+
+.driver-card-signals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.driver-signal-tag {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 20px;
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-subtle);
+  white-space: nowrap;
+}
+
 /* Horizontal Axis Bars */
 .axis-bars {
   background: #fff;
@@ -2295,19 +2357,23 @@ textarea.text-input {
 }
 
 .axis-bar-fill.metabolic {
-  background: var(--axis-metabolic);
+  background: linear-gradient(90deg, var(--metabolic-start), var(--metabolic-end));
 }
 
 .axis-bar-fill.stress {
-  background: var(--axis-stress);
+  background: linear-gradient(90deg, var(--stress-start), var(--stress-end));
 }
 
 .axis-bar-fill.reproductive {
-  background: var(--axis-reproductive);
+  background: linear-gradient(90deg, var(--repro-start), var(--repro-end));
 }
 
 .axis-bar-fill.thyroid {
-  background: var(--axis-thyroid);
+  background: linear-gradient(90deg, var(--thyroid-start), var(--thyroid-end));
+}
+
+.axis-bar-fill.skin {
+  background: linear-gradient(90deg, var(--skin-start), var(--skin-end));
 }
 
 /* Pattern & Swap Cards */

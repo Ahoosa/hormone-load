@@ -1,15 +1,21 @@
-import React, { useState, useCallback, useRef } from 'react';
+import React, { useState, useCallback, useRef, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import ProductCard from '../components/ProductCard';
 import BarcodeScanner from '../components/BarcodeScanner';
-import { addProductEvent, getProductEvents, removeProductEvent, savePendingProduct } from '../utils/storage';
+import { addProductEvent, getProductEvents, removeProductEvent, savePendingProduct, saveScores, getProfile } from '../utils/storage';
 import { getToday } from '../utils/dateUtils';
 import { fetchByBarcode, searchProducts, searchBeautyProducts } from '../services/productApi';
+import { computeDailyOverview } from '../scoring/edcScoring';
 import { logMissingProduct } from '../services/loggingService';
 import { Camera, Search, AlertTriangle, X, Send } from 'lucide-react';
 
 export default function ProductScan() {
     const today = getToday();
-    const [search, setSearch] = useState('');
+    const [searchParams] = useSearchParams();
+    const avoidParam = searchParams.get('avoid') || '';
+    const initialQuery = searchParams.get('q') || '';
+
+    const [search, setSearch] = useState(initialQuery);
     const [expandedProduct, setExpandedProduct] = useState(null);
     const [todayProducts, setTodayProducts] = useState(getProductEvents(today));
 
@@ -28,10 +34,14 @@ export default function ProductScan() {
     const [hasMore, setHasMore] = useState(false);
     const searchTimerRef = useRef(null);
 
-    // Submit form
     const [submitForm, setSubmitForm] = useState({ name: '', brand: '', ingredients: '', category: 'personal-care' });
 
-
+    useEffect(() => {
+        if (initialQuery && apiResults.length === 0) {
+            handleSearchChange(initialQuery);
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [initialQuery]);
 
     const handleBarcodeLookup = useCallback(async (code) => {
         const target = (code || barcode).trim();
@@ -125,7 +135,11 @@ export default function ProductScan() {
         // frequency is now passed by ProductCard
         const freq = product.frequency || 'daily';
         addProductEvent(today, { product: adapted, frequency: freq, addedAt: new Date().toISOString() });
-        setTodayProducts(getProductEvents(today));
+        const updatedEvents = getProductEvents(today);
+        setTodayProducts(updatedEvents);
+        // Auto-save score so History page has data
+        const overview = computeDailyOverview(updatedEvents, getProfile() || {});
+        saveScores(today, { ...overview, timestamp: new Date().toISOString() });
         setBarcodeResult(null);
         setSearch('');
         setApiResults([]);
@@ -135,7 +149,11 @@ export default function ProductScan() {
 
     const handleRemove = (index) => {
         removeProductEvent(today, index);
-        setTodayProducts(getProductEvents(today));
+        const updatedEvents = getProductEvents(today);
+        setTodayProducts(updatedEvents);
+        // Re-save score after removal
+        const overview = computeDailyOverview(updatedEvents, getProfile() || {});
+        saveScores(today, { ...overview, timestamp: new Date().toISOString() });
     };
 
     const handleSubmit = () => {
@@ -300,6 +318,7 @@ export default function ProductScan() {
                                 onAdd={handleAdd}
                                 expanded={expandedProduct === (product.id || i)}
                                 showDetails={() => setExpandedProduct(expandedProduct === (product.id || i) ? null : (product.id || i))}
+                                avoidSignal={avoidParam}
                             />
                         ))}
                         {hasMore && (

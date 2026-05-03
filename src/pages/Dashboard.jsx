@@ -1,7 +1,7 @@
-import React, { useMemo } from 'react';
-import { Shield, ShieldAlert, ShieldCheck, HelpCircle, ArrowRight, TrendingUp } from 'lucide-react';
+import React, { useMemo, useState, useCallback } from 'react';
+import { Shield, ShieldAlert, ShieldCheck, HelpCircle, TrendingUp, X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { getProfile, getProductEvents } from '../utils/storage';
+import { getProfile, getProductEvents, removeProductEvent, saveScores, getDailyLog, saveDailyLog } from '../utils/storage';
 import { getToday } from '../utils/dateUtils';
 import { computeDailyOverview } from '../scoring/edcScoring';
 
@@ -10,10 +10,30 @@ export default function Dashboard() {
     const today = getToday();
 
     const profile = useMemo(() => getProfile() || {}, []);
-    const events = useMemo(() => getProductEvents(today), [today]);
+    const [events, setEvents] = useState(() => getProductEvents(today));
+    const [dailyLog, setDailyLog] = useState(() => getDailyLog(today));
+
+    const needsPrompt = !dailyLog || dailyLog.sleepGood === undefined;
+
+    const [promptState, setPromptState] = useState({
+        sleepGood: null,
+        stressHigh: null,
+        exercised: null,
+    });
 
     const overview = useMemo(() => computeDailyOverview(events, profile), [events, profile]);
     const { overallLevel, mainDrivers, mostAffectedAxis, impacts, confidenceSummary } = overview;
+
+    const handleRemoveProduct = useCallback((productName) => {
+        // Find and remove the event by product name
+        const idx = events.findIndex(e => (e.product?.name || e.product?.product_name) === productName);
+        if (idx === -1) return;
+        removeProductEvent(today, idx);
+        const updated = getProductEvents(today);
+        setEvents(updated);
+        const newOverview = computeDailyOverview(updated, profile);
+        saveScores(today, { ...newOverview, timestamp: new Date().toISOString() });
+    }, [events, today, profile]);
 
     // Badge styling
     let badgeClass = 'signal-unclear';
@@ -35,6 +55,15 @@ export default function Dashboard() {
     const maxBarValue = 15;
     const getBarWidth = (val) => `${Math.min(100, (val / maxBarValue) * 100)}%`;
 
+    const handleSavePrompt = () => {
+        saveDailyLog(today, promptState);
+        setDailyLog(promptState);
+        
+        // Re-save scores since behavior modifies the final score
+        const newOverview = computeDailyOverview(events, profile, promptState);
+        saveScores(today, { ...newOverview, timestamp: new Date().toISOString() });
+    };
+
     return (
         <div className="page" style={{ paddingBottom: 100 }}>
             <div className="page-header">
@@ -43,6 +72,42 @@ export default function Dashboard() {
                     {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
                 </p>
             </div>
+
+            {needsPrompt && (
+                <div className="overview-hero" style={{ padding: 20, marginBottom: 24 }}>
+                    <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 16 }}>
+                        Daily Check-In
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                        <div>
+                            <div style={{ marginBottom: 8, fontSize: 14, fontWeight: 500, color: 'var(--text-secondary)' }}>Did you sleep &gt;7 hours last night?</div>
+                            <div className="chip-group">
+                                <div className={`chip ${promptState.sleepGood === true ? 'active' : ''}`} onClick={() => setPromptState(p => ({ ...p, sleepGood: true }))}>Yes</div>
+                                <div className={`chip ${promptState.sleepGood === false ? 'active' : ''}`} onClick={() => setPromptState(p => ({ ...p, sleepGood: false }))}>No</div>
+                            </div>
+                        </div>
+                        <div>
+                            <div style={{ marginBottom: 8, fontSize: 14, fontWeight: 500, color: 'var(--text-secondary)' }}>High stress yesterday?</div>
+                            <div className="chip-group">
+                                <div className={`chip ${promptState.stressHigh === true ? 'active' : ''}`} onClick={() => setPromptState(p => ({ ...p, stressHigh: true }))}>Yes</div>
+                                <div className={`chip ${promptState.stressHigh === false ? 'active' : ''}`} onClick={() => setPromptState(p => ({ ...p, stressHigh: false }))}>No</div>
+                            </div>
+                        </div>
+                        <div>
+                            <div style={{ marginBottom: 8, fontSize: 14, fontWeight: 500, color: 'var(--text-secondary)' }}>Did you exercise recently?</div>
+                            <div className="chip-group">
+                                <div className={`chip ${promptState.exercised === true ? 'active' : ''}`} onClick={() => setPromptState(p => ({ ...p, exercised: true }))}>Yes</div>
+                                <div className={`chip ${promptState.exercised === false ? 'active' : ''}`} onClick={() => setPromptState(p => ({ ...p, exercised: false }))}>No</div>
+                            </div>
+                        </div>
+                    </div>
+                    {promptState.sleepGood !== null && promptState.stressHigh !== null && promptState.exercised !== null && (
+                        <button className="btn btn-primary btn-block" style={{ marginTop: 20 }} onClick={handleSavePrompt}>
+                            Log Behaviors
+                        </button>
+                    )}
+                </div>
+            )}
 
             {!hasData ? (
                 <div className="card" style={{ textAlign: 'center', marginTop: 16 }}>
@@ -76,17 +141,26 @@ export default function Dashboard() {
                     </div>
 
                     {/* Top Drivers */}
-                    {mainDrivers.length > 0 && (
+                    {overview.topDrivers && overview.topDrivers.length > 0 && (
                         <div className="overview-section">
                             <h2 className="overview-section-title">Top Drivers Today</h2>
-                            <ul className="driver-list">
-                                {mainDrivers.map((driver, i) => (
-                                    <li key={i} className="driver-item">
-                                        <ArrowRight size={14} className="driver-icon" />
-                                        <span>{driver}</span>
-                                    </li>
+                            <div className="driver-cards">
+                                {overview.topDrivers.map((driver, i) => (
+                                    <div key={i} className="driver-card">
+                                        <div className="driver-card-header">
+                                            <div className="driver-card-name">{driver.name}</div>
+                                            <button className="driver-remove-btn" onClick={() => handleRemoveProduct(driver.name)} title="Remove product">
+                                                <X size={14} />
+                                            </button>
+                                        </div>
+                                        <div className="driver-card-signals">
+                                            {driver.signals.map((sig, j) => (
+                                                <span key={j} className="driver-signal-tag">{sig}</span>
+                                            ))}
+                                        </div>
+                                    </div>
                                 ))}
-                            </ul>
+                            </div>
                         </div>
                     )}
 
@@ -95,7 +169,7 @@ export default function Dashboard() {
                         <div className="overview-section">
                             <h2 className="overview-section-title">Signal Breakdown</h2>
                             <div className="axis-bars">
-                                {['metabolic', 'stress', 'reproductive', 'thyroid'].map(axis => (
+                                {['metabolic', 'stress', 'reproductive', 'thyroid', 'skin'].map(axis => (
                                     <div key={axis} className="axis-bar-row">
                                         <div className="axis-bar-label">{axis.charAt(0).toUpperCase() + axis.slice(1)}</div>
                                         <div className="axis-bar-track">
@@ -128,13 +202,27 @@ export default function Dashboard() {
                         <h2 className="overview-section-title">Safer Swap Opportunities</h2>
                         <div className="swap-card">
                             {mainDrivers.length > 0 ? (
-                                <p className="swap-text">Consider checking out alternatives for: <strong>{mainDrivers[0].split('(')[0].trim()}</strong>.</p>
+                                (() => {
+                                    const topExpl = mainDrivers[0];
+                                    const pName = topExpl.split('(')[0].trim();
+                                    const sNameRaw = topExpl.includes('(') ? topExpl.split('(').pop().replace(')', '').trim() : '';
+                                    const sName = sNameRaw.split(':')[0].trim();
+                                    return (
+                                        <>
+                                            <p className="swap-text">Consider checking out alternatives for: <strong>{pName}</strong>.</p>
+                                            <button 
+                                                className="btn-action secondary" 
+                                                onClick={() => navigate(`/?q=${encodeURIComponent(pName)}&avoid=${encodeURIComponent(sName)}`)} 
+                                                style={{ marginTop: 12 }}
+                                            >
+                                                Search alternatives
+                                            </button>
+                                        </>
+                                    );
+                                })()
                             ) : (
                                 <p className="swap-text">No immediate swaps suggested.</p>
                             )}
-                            <button className="btn-action secondary" onClick={() => navigate('/')} style={{ marginTop: 12 }}>
-                                Search alternatives
-                            </button>
                         </div>
                     </div>
 

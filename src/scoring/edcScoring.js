@@ -7,6 +7,7 @@
 
 import hazardRules from '../data/hazardRules';
 import { computeFoodImpacts } from './foodScoring';
+import { getProfile } from '../utils/storage';
 
 /**
  * Usage frequency multipliers.
@@ -114,11 +115,32 @@ export function analyzeProduct(product) {
 /**
  * Compute daily overview from a list of product events.
  */
-export function computeDailyOverview(productEvents, profile = {}) {
+export function computeDailyOverview(productEvents, profile, dailyLog) {
     let internalChemicalPenalty = 0;
     let internalFoodPenalty = 0;
+    
+    // Default to 1.0 if not yet set
+    const goalMultipliers = profile.goalMultipliers || { metabolic: 1.0, stress: 1.0, reproductive: 1.0, thyroid: 1.0, skin: 1.0 };
 
-    const impacts = { metabolic: 0, stress: 0, reproductive: 0, thyroid: 0 };
+    const behaviorMultipliers = { metabolic: 1.0, stress: 1.0, reproductive: 1.0, thyroid: 1.0, skin: 1.0 };
+    if (dailyLog) {
+        // Poor sleep: +15% penalty to Stress & Metabolic axes.
+        if (dailyLog.sleepGood === false) {
+            behaviorMultipliers.metabolic += 0.15;
+            behaviorMultipliers.stress += 0.15;
+        }
+        // High stress: +20% penalty to Stress axis, +10% to Reproductive.
+        if (dailyLog.stressHigh === true) {
+            behaviorMultipliers.stress += 0.20;
+            behaviorMultipliers.reproductive += 0.10;
+        }
+        // Exercise: -15% reduction across all axes.
+        if (dailyLog.exercised === true) {
+            Object.keys(behaviorMultipliers).forEach(k => behaviorMultipliers[k] -= 0.15);
+        }
+    }
+
+    const impacts = { metabolic: 0, stress: 0, reproductive: 0, thyroid: 0, skin: 0 };
     const explanations = {
         chemical: [],
         food: [],
@@ -158,9 +180,19 @@ export function computeDailyOverview(productEvents, profile = {}) {
                 if (delta === 0) continue;
 
                 const absDelta = Math.abs(delta);
-                const adjustedDelta = absDelta * exposureMultiplier * freqMultiplier * vulnMultiplier * confMult * evidMult * catMult;
+                let adjustedDelta = absDelta * exposureMultiplier * freqMultiplier * vulnMultiplier * confMult * evidMult * catMult;
 
-                productChemicalPenalty += adjustedDelta;
+                if (goalMultipliers[axis]) {
+                    adjustedDelta = adjustedDelta * goalMultipliers[axis];
+                }
+                
+                if (behaviorMultipliers[axis]) {
+                    adjustedDelta = adjustedDelta * behaviorMultipliers[axis];
+                }
+
+                if (axis !== 'skin') {
+                    productChemicalPenalty += adjustedDelta;
+                }
                 impacts[axis] += adjustedDelta;
 
                 explanations.chemical.push({
@@ -182,9 +214,19 @@ export function computeDailyOverview(productEvents, profile = {}) {
             for (const [axis, delta] of Object.entries(foodResult.impacts)) {
                 if (delta === 0) continue;
                 const absDelta = Math.abs(delta);
-                const adjustedDelta = absDelta * freqMultiplier;
+                let adjustedDelta = absDelta * freqMultiplier;
 
-                productFoodPenalty += adjustedDelta;
+                if (goalMultipliers[axis]) {
+                    adjustedDelta = adjustedDelta * goalMultipliers[axis];
+                }
+                
+                if (behaviorMultipliers[axis]) {
+                    adjustedDelta = adjustedDelta * behaviorMultipliers[axis];
+                }
+
+                if (axis !== 'skin') {
+                    productFoodPenalty += adjustedDelta;
+                }
                 impacts[axis] += adjustedDelta;
             }
 
@@ -204,9 +246,21 @@ export function computeDailyOverview(productEvents, profile = {}) {
     const totalInternalPenalty = internalChemicalPenalty + internalFoodPenalty;
     const overallLevel = totalProductsWithData === 0 && productEvents.length > 0 ? 'Unclear' : mapPenaltyToSignalLevel(totalInternalPenalty);
 
-    // Sort to find top drivers
+    // Group drivers by product for cleaner display
     const allExpls = [...explanations.chemical, ...explanations.food].sort((a, b) => b.contribution - a.contribution);
-    const mainDrivers = Array.from(new Set(allExpls.map(e => e.driver))).slice(0, 4);
+    const driverStrings = Array.from(new Set(allExpls.map(e => e.driver))).slice(0, 6);
+    // Legacy flat strings for History page backward compat
+    const mainDrivers = driverStrings;
+    // Structured grouped drivers for Dashboard
+    const groupedDrivers = {};
+    for (const expl of allExpls) {
+        const name = expl.productName || expl.driver.split('(')[0].trim();
+        if (!groupedDrivers[name]) groupedDrivers[name] = { name, signals: [], totalContribution: 0 };
+        const signal = expl.driver.includes('(') ? expl.driver.split('(').pop().replace(')', '') : expl.driver;
+        if (!groupedDrivers[name].signals.includes(signal)) groupedDrivers[name].signals.push(signal);
+        groupedDrivers[name].totalContribution += expl.contribution;
+    }
+    const topDrivers = Object.values(groupedDrivers).sort((a, b) => b.totalContribution - a.totalContribution).slice(0, 4);
 
     let mostAffectedAxis = null;
     let maxImpact = 0;
@@ -220,6 +274,7 @@ export function computeDailyOverview(productEvents, profile = {}) {
     return {
         overallLevel,
         mainDrivers,
+        topDrivers,
         mostAffectedAxis,
         impacts, // Exposing for relative breakdown, not raw scores
         confidenceSummary: totalProductsWithData === productEvents.length ? 'high' : 'moderate',
@@ -231,6 +286,9 @@ export function computeDailyOverview(productEvents, profile = {}) {
  * Get product assessment object (replaces getProductScore).
  */
 export function getProductAssessment(product, frequency = 'daily') {
+    const profile = getProfile() || {};
+    const goalMultipliers = profile.goalMultipliers || { metabolic: 1.0, stress: 1.0, reproductive: 1.0, thyroid: 1.0, skin: 1.0 };
+
     const hasEnoughData = Boolean(product.ingredients?.trim()) ||
         Boolean(product.nova_group) ||
         Boolean(product.additives_tags?.length) ||
@@ -265,8 +323,14 @@ export function getProductAssessment(product, frequency = 'daily') {
         const catMult = match.categoryMultiplier || 1.0;
 
         let matchTotal = 0;
-        for (const delta of Object.values(match.impacts)) {
-            matchTotal += Math.abs(delta);
+        for (const [axis, delta] of Object.entries(match.impacts)) {
+            let adjustedDelta = Math.abs(delta);
+            if (goalMultipliers[axis]) {
+                adjustedDelta = adjustedDelta * goalMultipliers[axis];
+            }
+            if (axis !== 'skin') {
+                matchTotal += adjustedDelta;
+            }
         }
 
         chemicalPenalty += matchTotal * exposureMult * freqMult * confMult * evidMult * catMult;
@@ -277,8 +341,14 @@ export function getProductAssessment(product, frequency = 'daily') {
     let foodExplanations = [];
     if (product.category === 'food' && (product.nova_group || product.additives_tags || product.nutriments)) {
         const foodResult = computeFoodImpacts(product);
-        for (const delta of Object.values(foodResult.impacts)) {
-            foodPenalty += Math.abs(delta);
+        for (const [axis, delta] of Object.entries(foodResult.impacts)) {
+            let adjustedDelta = Math.abs(delta);
+            if (goalMultipliers[axis]) {
+                adjustedDelta = adjustedDelta * goalMultipliers[axis];
+            }
+            if (axis !== 'skin') {
+                foodPenalty += adjustedDelta;
+            }
         }
         // Apply frequency to food
         foodPenalty = foodPenalty * freqMult;

@@ -1,6 +1,6 @@
 /* eslint-disable no-restricted-globals */
 
-const CACHE_NAME = 'hormone-load-v1';
+const CACHE_NAME = 'toxaware-v1';
 const STATIC_ASSETS = [
     '/',
     '/index.html',

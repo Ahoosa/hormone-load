@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { HelpCircle, ArrowRight, Calendar } from 'lucide-react';
-import { getAllScores, getProductEvents } from '../utils/storage';
+import { getAllScores, getProductEvents, getDailyLog } from '../utils/storage';
 import { getToday, getDaysInMonth, getMonthName, formatDate } from '../utils/dateUtils';
 
 export default function History() {
@@ -51,8 +51,8 @@ export default function History() {
         }
         return days;
     }, [viewYear, viewMonth, allScores, today]);
-
     const selectedDayData = selectedDate ? allScores[selectedDate] : null;
+    const selectedBehaviorData = selectedDate ? getDailyLog(selectedDate) : null;
     const selectedEventsCount = selectedDate ? getProductEvents(selectedDate).length : 0;
 
     // Monthly summary stats
@@ -180,7 +180,24 @@ export default function History() {
                                 )}
                             </div>
 
-                            {selectedDayData.mainDrivers && selectedDayData.mainDrivers.length > 0 && (
+                            {/* Grouped driver cards (new format) */}
+                            {selectedDayData.topDrivers && selectedDayData.topDrivers.length > 0 ? (
+                                <div className="overview-section">
+                                    <h2 className="overview-section-title" style={{ fontSize: 13 }}>Top Drivers</h2>
+                                    <div className="driver-cards">
+                                        {selectedDayData.topDrivers.map((driver, i) => (
+                                            <div key={i} className="driver-card">
+                                                <div className="driver-card-name">{driver.name}</div>
+                                                <div className="driver-card-signals">
+                                                    {driver.signals.map((sig, j) => (
+                                                        <span key={j} className="driver-signal-tag">{sig}</span>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            ) : selectedDayData.mainDrivers && selectedDayData.mainDrivers.length > 0 ? (
                                 <div className="overview-section">
                                     <h2 className="overview-section-title" style={{ fontSize: 13 }}>Top Drivers</h2>
                                     <ul className="driver-list">
@@ -191,6 +208,32 @@ export default function History() {
                                             </li>
                                         ))}
                                     </ul>
+                                </div>
+                            ) : null}
+
+                            {selectedBehaviorData && selectedBehaviorData.sleepGood !== undefined && (
+                                <div className="overview-section" style={{ marginTop: 16 }}>
+                                    <h2 className="overview-section-title" style={{ fontSize: 13 }}>Daily Behaviors</h2>
+                                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                                        {selectedBehaviorData.sleepGood === false && (
+                                            <div className="chip" style={{ backgroundColor: 'var(--bg-secondary)', color: 'var(--text-secondary)' }}>
+                                                Poor Sleep (+15% impact)
+                                            </div>
+                                        )}
+                                        {selectedBehaviorData.stressHigh === true && (
+                                            <div className="chip" style={{ backgroundColor: 'var(--bg-secondary)', color: 'var(--text-secondary)' }}>
+                                                High Stress (+20% impact)
+                                            </div>
+                                        )}
+                                        {selectedBehaviorData.exercised === true && (
+                                            <div className="chip" style={{ backgroundColor: 'rgba(16, 185, 129, 0.1)', color: '#10b981', border: 'none' }}>
+                                                Exercise (-15% impact)
+                                            </div>
+                                        )}
+                                        {selectedBehaviorData.sleepGood === true && selectedBehaviorData.stressHigh === false && selectedBehaviorData.exercised === false && (
+                                            <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>No major behavioral impacts logged.</div>
+                                        )}
+                                    </div>
                                 </div>
                             )}
 

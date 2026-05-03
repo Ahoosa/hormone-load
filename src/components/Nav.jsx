@@ -9,10 +9,12 @@ export default function Nav() {
                 <ScanBarcode size={22} className="nav-icon" />
                 Scan
             </NavLink>
+            {/* Log tab hidden for now — code preserved in DailyLog.jsx
             <NavLink to="/log" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
                 <ClipboardList size={22} className="nav-icon" />
                 Log
             </NavLink>
+            */}
             <NavLink to="/dashboard" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
                 <LayoutDashboard size={22} className="nav-icon" />
                 Dashboard

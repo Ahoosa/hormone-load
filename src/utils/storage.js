@@ -8,7 +8,19 @@ const KEYS = {
 
 export function getProfile() {
     const raw = localStorage.getItem(KEYS.PROFILE);
-    return raw ? JSON.parse(raw) : null;
+    if (!raw) return null;
+    const profile = JSON.parse(raw);
+
+    const goal = profile.goal || 'balanced';
+    profile.goalMultipliers = {
+        metabolic: goal === 'metabolic' ? 1.5 : 1.0,
+        stress: goal === 'stress' ? 1.5 : 1.0,
+        reproductive: (goal === 'fertility' ? 1.5 : 1.0) * (profile.ttc ? 1.4 : 1.0),
+        thyroid: goal === 'thyroid' ? 1.5 : 1.0,
+        skin: (goal === 'skin' ? 1.5 : 1.0) * (profile.acneProne ? 1.3 : 1.0),
+    };
+
+    return profile;
 }
 
 export function saveProfile(profile) {

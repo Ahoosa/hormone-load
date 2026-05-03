@@ -12,7 +12,7 @@
 import { consumeToken } from './rateLimit';
 import { getCached, setCache } from './productCache';
 
-const REQ_CONTACT = process.env.REACT_APP_USER_AGENT_CONTACT || 'hormone-load-app@users.local'; // eslint-disable-line no-unused-vars
+const REQ_CONTACT = process.env.REACT_APP_USER_AGENT_CONTACT || 'toxaware-app@users.local'; // eslint-disable-line no-unused-vars
 
 // API requests are proxied to avoid CORS issues:
 // - Dev: CRA proxy (setupProxy.js)

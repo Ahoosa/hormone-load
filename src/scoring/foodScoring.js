@@ -19,17 +19,12 @@ const NOVA_IMPACTS = {
     4: {
         impacts: { metabolic: -6, stress: -2 },
         label: 'Ultra-processed',
-        mechanism: 'UPF linked to insulin resistance, inflammatory markers, and leptin disruption',
+        mechanism: 'UPF linked to insulin resistance, inflammatory markers, and secondary leptin resistance',
     },
     3: {
         impacts: { metabolic: -2 },
         label: 'Processed food',
         mechanism: 'Processing may reduce nutrient bioavailability; moderate metabolic impact',
-    },
-    2: {
-        impacts: { metabolic: -1 },
-        label: 'Processed ingredients',
-        mechanism: 'Culinary ingredients — minimal direct hormonal impact',
     },
     1: {
         impacts: {},
@@ -47,17 +42,17 @@ const ADDITIVE_RULES = {
     'en:e950': { impacts: { metabolic: -2 }, name: 'Acesulfame K', mechanism: 'Altered insulin/GLP-1 response; gut microbiome effects' },
     // 2025 meta-analysis (100 experiments): 'very low' evidence of glucose/insulin effects.
     // Cell 2022 RCT: no significant insulin or GLP-1 changes with aspartame.
-    'en:e951': { impacts: { metabolic: -1 }, name: 'Aspartame', mechanism: 'Very limited evidence of metabolic effect; 2025 meta-analysis found few effects on glucose/insulin vs placebo' },
+    'en:e951': { impacts: { metabolic: -3 }, name: 'Aspartame', mechanism: 'Very limited evidence of metabolic effect; 2025 meta-analysis found few effects on glucose/insulin vs placebo' },
     // 2022 Cell RCT: glycemic impairment in NNS-naive subjects. 2025 clinical trial: reduced insulin
     // sensitivity via gut microbiome. Effect is population/dose-dependent (mainly NNS-naive, 50-200mg/day).
-    'en:e955': { impacts: { metabolic: -2 }, name: 'Sucralose', mechanism: 'Glycemic impairment primarily observed in NNS-naive individuals; cumulative dose-dependent insulin sensitivity reduction via gut microbiome changes' },
+    'en:e955': { impacts: { metabolic: -3 }, name: 'Sucralose', mechanism: 'Glycemic impairment primarily observed in NNS-naive individuals; cumulative dose-dependent insulin sensitivity reduction via gut microbiome changes' },
     'en:e960': { impacts: { metabolic: -1 }, name: 'Steviol glycosides', mechanism: 'Limited evidence of metabolic disruption' },
     'en:e954': { impacts: { metabolic: -2 }, name: 'Saccharin', mechanism: 'Glucose intolerance via gut microbiome changes' },
 
     // Emulsifiers → gut barrier, inflammation, metabolic disruption
-    // PDF: emulsifiers impair gut barrier → systemic inflammation → metabolic hormones
-    'en:e433': { impacts: { metabolic: -2 }, name: 'Polysorbate 80', mechanism: 'Gut barrier disruption; inflammatory markers → metabolic hormones' },
-    'en:e466': { impacts: { metabolic: -2 }, name: 'Carboxymethyl cellulose', mechanism: 'Gut barrier disruption; metabolic inflammation' },
+    // PDF: emulsifiers impair gut barrier → systemic inflammation → metabolic & skin hormones
+    'en:e433': { impacts: { metabolic: -2, skin: -1 }, name: 'Polysorbate 80', mechanism: 'Gut barrier disruption; inflammatory markers → metabolic and skin (leaky gut) pathways' },
+    'en:e466': { impacts: { metabolic: -2, skin: -1 }, name: 'Carboxymethyl cellulose', mechanism: 'Gut barrier disruption; metabolic inflammation and downstream skin impact' },
     'en:e471': { impacts: { metabolic: -1 }, name: 'Mono/diglycerides of fatty acids', mechanism: 'Common emulsifier; limited direct endocrine evidence' },
 
     // Artificial colors → some endocrine signals in experimental studies
@@ -87,16 +82,16 @@ const NUTRIMENT_THRESHOLDS = {
     sugars_100g: {
         high: 22.5,   // UK FSA "high sugar" threshold
         medium: 12.5,
-        highImpact: { metabolic: -3, stress: -1 },
+        highImpact: { metabolic: -3, stress: -1, skin: -3 },
         mediumImpact: { metabolic: -1 },
-        mechanism: 'High sugar → insulin spikes, leptin resistance, cortisol elevation',
+        mechanism: 'High sugar → insulin spikes & IGF-1 elevation, stimulating sebum and disrupting metabolism',
     },
     'saturated-fat_100g': {
         high: 5,       // UK FSA "high sat fat"
         medium: 1.5,
-        highImpact: { metabolic: -2 },
+        highImpact: { metabolic: -2, skin: -1 },
         mediumImpact: { metabolic: -1 },
-        mechanism: 'High sat-fat linked to inflammatory markers affecting insulin sensitivity',
+        mechanism: 'Saturated fat is linked to inflammatory markers affecting insulin sensitivity and keratinocyte proliferation',
     },
     sodium_100g: {
         high: 1500,    // mg, high sodium per 100g
@@ -117,7 +112,7 @@ const NUTRIMENT_THRESHOLDS = {
  * @returns {{ impacts: object, explanations: array }}
  */
 export function computeFoodImpacts(product) {
-    const impacts = { metabolic: 0, stress: 0, reproductive: 0, thyroid: 0 };
+    const impacts = { metabolic: 0, stress: 0, reproductive: 0, thyroid: 0, skin: 0 };
     const explanations = [];
 
     // 1) NOVA group scoring
@@ -208,6 +203,31 @@ export function computeFoodImpacts(product) {
                 }
             }
         }
+    }
+
+    // 4) Dairy & Whey Protein Rule (Acne specifically)
+    // Based on Tier 1 evidence: IGF-1 in milk/whey stimulates sebaceous glands
+    const catsAndIngredients = [
+        ...(product.categories_tags || []),
+        product.ingredients_text || ''
+    ].join(' ').toLowerCase();
+
+    if (
+        catsAndIngredients.includes('en:dairies') ||
+        catsAndIngredients.includes('en:milks') ||
+        catsAndIngredients.includes('whey') ||
+        catsAndIngredients.includes('milk protein')
+    ) {
+        impacts.skin -= 2;
+        impacts.metabolic -= 1;
+        explanations.push({
+            impacts: { skin: -2, metabolic: -1 },
+            reason: 'Contains dairy or whey protein',
+            confidence: 'low', // Observational & mechanistic, RCTs mixed
+            mechanism: 'Dairy/whey induces significant insulin and IGF-1 responses, stimulating sebum production and androgen synthesis.',
+            productName: product.name || 'Unknown',
+            source: 'ingredients',
+        });
     }
 
     return { impacts, explanations };

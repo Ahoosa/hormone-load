@@ -187,7 +187,7 @@ export default function DailyLog() {
             </div>
 
             {/* Actions */}
-            <div className="sticky-bottom" style={{ position: 'fixed', bottom: 0, left: 0, right: 0, padding: '16px 20px', background: '#fff', borderTop: '1px solid var(--border-medium)', maxWidth: 480, margin: '0 auto' }}>
+            <div className="sticky-bottom" style={{ position: 'fixed', bottom: 64, left: 0, right: 0, padding: '16px 20px', background: '#fff', borderTop: '1px solid var(--border-medium)', maxWidth: 480, margin: '0 auto', zIndex: 10 }}>
                 <button className="btn-action primary" onClick={handleSave}>
                     Save Daily Log
                 </button>

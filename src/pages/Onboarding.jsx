@@ -5,6 +5,7 @@ import { Dna } from 'lucide-react';
 export default function Onboarding({ onComplete }) {
     const [step, setStep] = useState(0);
     const [profile, setProfile] = useState({
+        goal: 'balanced',
         sexAtBirth: '',
         ageBand: '',
         pregnant: false,
@@ -12,7 +13,18 @@ export default function Onboarding({ onComplete }) {
         pcos: false,
         thyroidCondition: false,
         hormonalContraception: false,
+        acneProne: false,
+        ttc: false,
     });
+
+    const GOAL_OPTIONS = [
+        { id: 'balanced', label: 'Balance my hormones', icon: '⚖️', desc: 'All axes tracked equally' },
+        { id: 'skin', label: 'Reduce acne / improve skin', icon: '✨', desc: 'Prioritizes skin & microbiome' },
+        { id: 'metabolic', label: 'Improve energy & metabolism', icon: '⚡️', desc: 'Flags insulin & UPF signals' },
+        { id: 'fertility', label: 'Support fertility / TTC', icon: '🌱', desc: 'Flags reproductive EDCs heavier' },
+        { id: 'stress', label: 'Manage stress & cortisol', icon: '🧘‍♀️', desc: 'Prioritizes stress-axis factors' },
+        { id: 'thyroid', label: 'Support thyroid health', icon: '🦋', desc: 'Flags PFAS & flame retardants' },
+    ];
 
     const handleSave = () => {
         saveProfile(profile);
@@ -20,16 +32,35 @@ export default function Onboarding({ onComplete }) {
     };
 
     const steps = [
-        // Step 0: Welcome
+        // Step 0: Goal Selection
         <div className="onboarding-step" key="welcome">
-            <div className="onboarding-logo"><Dna size={48} color="#a78bfa" /></div>
-            <h1 className="onboarding-title">Hormone Load</h1>
-            <p className="onboarding-desc">
-                Understand how your daily habits and product choices affect your hormones.
-                Evidence-based scoring across 4 axes.
+            <h1 className="onboarding-title" style={{ fontSize: 28, marginTop: 16 }}>What's your main goal?</h1>
+            <p className="onboarding-desc" style={{ marginBottom: 24 }}>
+                We'll tune your signals to what matters most for you.
             </p>
-            <button className="btn btn-primary btn-block" onClick={() => setStep(1)}>
-                Get Started
+            <div className="goal-grid" style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 12, width: '100%', textAlign: 'left' }}>
+                {GOAL_OPTIONS.map(g => (
+                    <div
+                        key={g.id}
+                        className={`card clickable ${profile.goal === g.id ? 'active-goal' : ''}`}
+                        onClick={() => setProfile(p => ({ ...p, goal: g.id }))}
+                        style={{ display: 'flex', alignItems: 'center', padding: '12px 16px', gap: 16, border: profile.goal === g.id ? '2px solid var(--accent)' : '1px solid var(--border-medium)' }}
+                    >
+                        <div style={{ fontSize: 24 }}>{g.icon}</div>
+                        <div>
+                            <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{g.label}</div>
+                            <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 2 }}>{g.desc}</div>
+                        </div>
+                    </div>
+                ))}
+            </div>
+            <button
+                className="btn btn-primary btn-block"
+                onClick={() => setStep(1)}
+                disabled={!profile.goal}
+                style={{ marginTop: 24, opacity: !profile.goal ? 0.5 : 1 }}
+            >
+                Continue
             </button>
         </div>,
 
@@ -88,22 +119,27 @@ export default function Onboarding({ onComplete }) {
             <div className="onboarding-form">
                 <div className="card">
                     {[
+                        { key: 'acneProne', label: 'Acne-prone / sensitive skin' },
+                        { key: 'ttc', label: 'Trying to conceive (TTC)' },
                         { key: 'pregnant', label: 'Pregnant' },
                         { key: 'breastfeeding', label: 'Breastfeeding' },
                         { key: 'pcos', label: 'PCOS' },
                         { key: 'thyroidCondition', label: 'Thyroid condition' },
-                        { key: 'hormonalContraception', label: 'Hormonal contraception' },
-                    ].map(({ key, label }) => (
-                        <div className="toggle-row" key={key}>
-                            <span className="toggle-label">{label}</span>
-                            <label className="toggle-switch">
-                                <input
-                                    type="checkbox"
-                                    checked={profile[key]}
-                                    onChange={(e) => setProfile(p => ({ ...p, [key]: e.target.checked }))}
-                                />
-                                <span className="toggle-slider"></span>
-                            </label>
+                        { key: 'hormonalContraception', label: 'Hormonal contraception', note: 'This helps interpret cycle-suppressed reproductive signals.' },
+                    ].map(({ key, label, note }) => (
+                        <div className="toggle-row" key={key} style={{ flexDirection: 'column', alignItems: 'flex-start', padding: '16px' }}>
+                            <div style={{ display: 'flex', width: '100%', justifyContent: 'space-between', alignItems: 'center' }}>
+                                <span className="toggle-label" style={{ fontSize: 15 }}>{label}</span>
+                                <label className="toggle-switch">
+                                    <input
+                                        type="checkbox"
+                                        checked={profile[key]}
+                                        onChange={(e) => setProfile(p => ({ ...p, [key]: e.target.checked }))}
+                                    />
+                                    <span className="toggle-slider"></span>
+                                </label>
+                            </div>
+                            {note && <div style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 6, lineHeight: 1.4, paddingRight: 40 }}>{note}</div>}
                         </div>
                     ))}
                 </div>

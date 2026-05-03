@@ -9,7 +9,7 @@ module.exports = function(app) {
       changeOrigin: true,
       pathRewrite: { '^/off-api': '' },
       headers: {
-        'User-Agent': 'HormoneLoad/1.0 (hormone-load-app@users.local)',
+        'User-Agent': 'ToxAware/1.0 (toxaware-app@users.local)',
       },
     })
   );
@@ -22,7 +22,7 @@ module.exports = function(app) {
       changeOrigin: true,
       pathRewrite: { '^/off-search': '' },
       headers: {
-        'User-Agent': 'HormoneLoad/1.0 (hormone-load-app@users.local)',
+        'User-Agent': 'ToxAware/1.0 (toxaware-app@users.local)',
       },
     })
   );
@@ -35,7 +35,7 @@ module.exports = function(app) {
       changeOrigin: true,
       pathRewrite: { '^/obf-api': '' },
       headers: {
-        'User-Agent': 'HormoneLoad/1.0 (hormone-load-app@users.local)',
+        'User-Agent': 'ToxAware/1.0 (toxaware-app@users.local)',
       },
     })
   );
