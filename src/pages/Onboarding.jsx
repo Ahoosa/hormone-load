@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { saveProfile } from '../utils/storage';
-
+import { Scale, Sparkles, Zap, Sprout, Brain, Shield } from 'lucide-react';
 
 export default function Onboarding({ onComplete }) {
     const [step, setStep] = useState(0);
@@ -18,12 +18,12 @@ export default function Onboarding({ onComplete }) {
     });
 
     const GOAL_OPTIONS = [
-        { id: 'balanced', label: 'Balance my hormones', icon: '⚖️', desc: 'All axes tracked equally' },
-        { id: 'skin', label: 'Reduce acne / improve skin', icon: '✨', desc: 'Prioritizes skin & microbiome' },
-        { id: 'metabolic', label: 'Improve energy & metabolism', icon: '⚡️', desc: 'Flags insulin & UPF signals' },
-        { id: 'fertility', label: 'Support fertility / TTC', icon: '🌱', desc: 'Flags reproductive EDCs heavier' },
-        { id: 'stress', label: 'Manage stress & cortisol', icon: '🧘‍♀️', desc: 'Prioritizes stress-axis factors' },
-        { id: 'thyroid', label: 'Support thyroid health', icon: '🦋', desc: 'Flags PFAS & flame retardants' },
+        { id: 'balanced', label: 'Balance my hormones', Icon: Scale, desc: 'All axes tracked equally', color: '#6366f1' },
+        { id: 'skin', label: 'Reduce acne / improve skin', Icon: Sparkles, desc: 'Prioritizes skin & microbiome', color: '#a78bfa' },
+        { id: 'metabolic', label: 'Improve energy & metabolism', Icon: Zap, desc: 'Flags insulin & UPF signals', color: '#f59e0b' },
+        { id: 'fertility', label: 'Support fertility / TTC', Icon: Sprout, desc: 'Flags reproductive EDCs heavier', color: '#10b981' },
+        { id: 'stress', label: 'Manage stress & cortisol', Icon: Brain, desc: 'Prioritizes stress-axis factors', color: '#8b5cf6' },
+        { id: 'thyroid', label: 'Support thyroid health', Icon: Shield, desc: 'Flags PFAS & flame retardants', color: '#06b6d4' },
     ];
 
     const handleSave = () => {
@@ -52,7 +52,9 @@ export default function Onboarding({ onComplete }) {
                             transition: 'all 0.15s ease',
                         }}
                     >
-                        <div style={{ fontSize: 24, flexShrink: 0 }}>{g.icon}</div>
+                        <div style={{ width: 40, height: 40, borderRadius: 10, background: `${g.color}14`, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                            <g.Icon size={20} color={g.color} />
+                        </div>
                         <div>
                             <div style={{ fontWeight: 600, fontSize: 15, color: 'var(--text-primary)' }}>{g.label}</div>
                             <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 2 }}>{g.desc}</div>
