@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { ScanBarcode, LayoutDashboard, CalendarDays } from 'lucide-react';
+import { ScanBarcode, LayoutDashboard, ArrowLeftRight } from 'lucide-react';
 
 export default function Nav() {
     return (
@@ -19,9 +19,9 @@ export default function Nav() {
                 <LayoutDashboard size={22} className="nav-icon" />
                 Dashboard
             </NavLink>
-            <NavLink to="/history" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
-                <CalendarDays size={22} className="nav-icon" />
-                History
+            <NavLink to="/swap" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
+                <ArrowLeftRight size={22} className="nav-icon" />
+                Swap
             </NavLink>
         </nav>
     );

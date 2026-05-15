@@ -6,6 +6,7 @@ import Dashboard from './pages/Dashboard';
 import DailyLog from './pages/DailyLog';
 import ProductScan from './pages/ProductScan';
 import History from './pages/History';
+import Swap from './pages/Swap';
 import { getProfile } from './utils/storage';
 import './App.css';
 
@@ -24,6 +25,7 @@ function App() {
           <Route path="/log" element={<DailyLog />} />
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/history" element={<History />} />
+          <Route path="/swap" element={<Swap />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
         <Nav />
