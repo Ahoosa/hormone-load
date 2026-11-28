@@ -87,4 +87,3 @@ For Vercel, build with `npm run build`, serve `build/`, and retain the rewrites 
 - Do not commit environment files, credentials, database dumps, browser storage exports, or screenshots containing real personal information.
 - The rate-limit service currently bypasses its token checks; effective request throttling remains unfinished.
 - Dependency review, meaningful automated tests, accessibility checks, and validation of scoring assumptions remain work before production use.
-- README improvements do not constitute a security audit or clearance to publish repository history.
